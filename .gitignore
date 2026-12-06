@@ -1,0 +1,34 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Java and Maven
+target/
+*.class
+
+# Angular and Node.js
+node_modules/
+dist/
+.angular/
+coverage/
+
+# IDE configuration
+.idea/
+*.iml
+/.vscode/
+
+# Application logs
+*.log
+/logs/
+/logs-centralizados/
+
+# Migration backups
+/scripts/migration/backups/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Local Java modernization tooling
+/.github/modernize/
