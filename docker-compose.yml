@@ -14,7 +14,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: "${TICKETYA_DB_PASSWORD:?Required}"
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_lugar_data:/var/lib/postgresql/data
 
@@ -32,7 +32,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: "${TICKETYA_DB_PASSWORD:?Required}"
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_ticket_data:/var/lib/postgresql/data
 
@@ -50,7 +50,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: "${TICKETYA_DB_PASSWORD:?Required}"
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - postgres_cliente_data:/var/lib/postgresql/data
 
@@ -67,7 +67,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: "${TICKETYA_DB_PASSWORD:?Required}"
     ports:
-      - "5435:5432"
+      - "127.0.0.1:5435:5432"
     volumes:
       - postgres_evento_data:/var/lib/postgresql/data
 
@@ -81,7 +81,7 @@ services:
     image: redis:7-alpine
     container_name: ticketya-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
 
   # http://localhost:8025
   mailpit:
@@ -101,7 +101,7 @@ services:
     image: mongo:7
     container_name: ticketya-mongodb
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongo_data:/data/db
 
@@ -254,7 +254,7 @@ services:
     profiles: [apps]
     build: ./backend/api-gateway
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       TICKETYA_CLIENTE_URL: http://cliente:8081
       TICKETYA_EVENTO_URL: http://evento:8082
@@ -281,7 +281,7 @@ services:
       profiles: [ apps ]
       build: ./frontend
       ports:
-        - "4200:80"
+        - "127.0.0.1:4200:80"
       depends_on:
         gateway:
           condition: service_started
