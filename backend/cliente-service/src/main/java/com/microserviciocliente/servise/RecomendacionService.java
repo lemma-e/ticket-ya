@@ -22,6 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
+import java.util.stream.Stream;
 
 @Service
 public class RecomendacionService {
@@ -126,34 +127,58 @@ public class RecomendacionService {
             }
         }
 
-        // Colaborativo: otros clientes con alguna preferencia igual pueden sugerir sus eventos
-        List<PreferenciasEntity> todas = preferenciasRepository.findAll();
-        Map<String, List<PreferenciasEntity>> porCliente = new HashMap<>();
-        if (todas != null) {
-            for (PreferenciasEntity pref : todas) {
-                if (pref != null && !vacio(pref.getIdCliente()) && !idCliente.equals(pref.getIdCliente())) {
-                    porCliente.computeIfAbsent(pref.getIdCliente(), k -> new ArrayList<>()).add(pref);
-                }
-            }
-        }
-        for (List<PreferenciasEntity> preferenciasAjena : porCliente.values()) {
-            boolean similares = preferenciasAjena.stream().anyMatch(pref ->
-                    coincide(idsEventos, pref.getIdEvento())
-                    || coincide(idsParticipantes, pref.getIdParticipante())
-                    || coincide(idsLugares, pref.getIdLugar())
-                    || coincideNormalizado(ciudades, pref.getCiudad())
-                    || coincideNormalizado(tipos, pref.getTipo()));
-            if (!similares) continue;
+        // Identificar clientes con preferencias similares sin cargar toda la coleccion
+        Set<String> clientesSimilares = new HashSet<>();
 
-            // Cada cliente similar aporta el puntaje una sola vez por evento
-            Set<String> recomendadosPorCliente = new HashSet<>();
-            for (PreferenciasEntity pref : preferenciasAjena) {
-                if (!vacio(pref.getIdEvento()) && candidatos.containsKey(pref.getIdEvento())) {
-                    recomendadosPorCliente.add(pref.getIdEvento());
-                }
-            }
-            for (String idEvento : recomendadosPorCliente) {
-                puntos.merge(idEvento, 4, Integer::sum);
+        try (Stream<PreferenciasEntity> otras =
+                     preferenciasRepository.streamByIdClienteNot(idCliente)) {
+
+            otras.filter(pref -> pref != null
+                            && !vacio(pref.getIdCliente())
+                            && !idCliente.equals(pref.getIdCliente()))
+                    .filter(pref ->
+                            coincide(idsEventos, pref.getIdEvento())
+                                    || coincide(idsParticipantes, pref.getIdParticipante())
+                                    || coincide(idsLugares, pref.getIdLugar())
+                                    || coincideNormalizado(ciudades, pref.getCiudad())
+                                    || coincideNormalizado(tipos, pref.getTipo()))
+                    .map(PreferenciasEntity::getIdCliente)
+                    .forEach(clientesSimilares::add);
+        }
+
+        // Consultar favoritos solamente de clientes similares, en lotes
+        List<String> idsSimilares = new ArrayList<>(clientesSimilares);
+        int tamanioLote = 200;
+
+        for (int i = 0; i < idsSimilares.size(); i += tamanioLote) {
+
+            List<String> lote = idsSimilares.subList(
+                    i, Math.min(i + tamanioLote, idsSimilares.size()));
+
+            Map<String, Set<String>> recomendadosPorCliente =
+                    new HashMap<>();
+
+            try (Stream<PreferenciasEntity> favoritas =
+                         preferenciasRepository
+                                 .streamByIdClienteInAndIdEventoIsNotNull(lote)) {
+
+                favoritas.forEach(pref -> {
+                    if (pref != null
+                            && !vacio(pref.getIdEvento())
+                            && candidatos.containsKey(pref.getIdEvento())) {
+
+                        boolean nuevaRecomendacion =
+                                recomendadosPorCliente
+                                        .computeIfAbsent(
+                                                pref.getIdCliente(),
+                                                k -> new HashSet<>())
+                                        .add(pref.getIdEvento());
+
+                        if (nuevaRecomendacion) {
+                            puntos.merge(pref.getIdEvento(), 4, Integer::sum);
+                        }
+                    }
+                });
             }
         }
 
