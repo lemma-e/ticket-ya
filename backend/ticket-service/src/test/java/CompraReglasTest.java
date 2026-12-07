@@ -1,3 +1,6 @@
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 import com.microservicioticket.dto.PrecioSectorResponse;
 import java.math.BigDecimal;
 import com.microservicioticket.Repository.CompraRepository;
@@ -19,6 +22,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.client.ResourceAccessException;
@@ -31,6 +38,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class CompraReglasTest {
+    @Mock private PlatformTransactionManager transactionManager;
     @Mock private EntityManager entityManager;
     @Mock private Query query;
     @Mock private CompraRepository compraRepository;
@@ -41,7 +49,11 @@ class CompraReglasTest {
     @Mock private ColaService colaService;
     @InjectMocks private CompraService service;
 
-    @BeforeEach void preparar(){ReflectionTestUtils.setField(service,"maxEntradas",4);}
+    @BeforeEach void preparar(){
+        lenient().when(transactionManager.getTransaction(any(TransactionDefinition.class)))
+                .thenAnswer(inv -> new SimpleTransactionStatus());
+        ReflectionTestUtils.setField(service,"maxEntradas",4);
+    }
 
     private CompraRequest compra(){
         CompraRequest r=new CompraRequest();
@@ -121,5 +133,43 @@ class CompraReglasTest {
         assertEquals("QR-original",respuesta.getTickets().get(0).getQrCode());
         verifyNoInteractions(pagoMockService);
         verify(ticketRepository,never()).saveAndFlush(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void reservaRechazadaOInaccesibleNoCobraNiPersiste(boolean sinConexion) {
+        prepararCompraNumeradaValida();
+        RuntimeException error = sinConexion
+                ? new ResourceAccessException("Lugar no disponible")
+                : new HttpClientErrorException(HttpStatus.CONFLICT, "Reserva invalida");
+        when(restTemplate.postForEntity(contains("/interno/reservas/validar"),
+                anyMap(), eq(String.class))).thenThrow(error);
+        assertThrows(error.getClass(), () -> service.comprar(compra()));
+        verifyNoInteractions(pagoMockService);
+        verify(compraRepository, never()).saveAndFlush(any());
+        verify(ticketRepository, never()).saveAndFlush(any());
+        verify(restTemplate, never()).postForEntity(contains("/asiento/confirmar"),
+                anyMap(), eq(String.class));
+    }
+
+    @Test
+    void errorDelPagoSimuladoNoPersisteNiConfirma() {
+        prepararCompraNumeradaValida();
+        when(pagoMockService.procesarPago("cliente-1", new BigDecimal("15000.00")))
+                .thenThrow(new IllegalStateException("Error pasarela"));
+        assertThrows(IllegalStateException.class, () -> service.comprar(compra()));
+        verify(compraRepository, never()).saveAndFlush(any());
+        verify(ticketRepository, never()).saveAndFlush(any());
+        verify(restTemplate, never()).postForEntity(contains("/asiento/confirmar"),
+                anyMap(), eq(String.class));
+    }
+
+    private void prepararCompraNumeradaValida() {
+        bloqueoCliente();
+        when(compraRepository.findByClaveIdempotencia(anyString())).thenReturn(Optional.empty());
+        when(restTemplate.getForObject(contains("/evento/"), eq(Map.class)))
+                .thenReturn(Map.of("estado", "PUBLICADO", "demanda", "BAJA"));
+        when(restTemplate.getForObject(contains("/precio"), eq(PrecioSectorResponse.class)))
+                .thenReturn(new PrecioSectorResponse(new BigDecimal("15000.00")));
     }
 }

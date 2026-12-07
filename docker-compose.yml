@@ -178,7 +178,6 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-lugar:5432/ticketya_lugares
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: "${TICKETYA_DB_PASSWORD:?Required}"
-      SPRING_DATA_REDIS_HOST: redis
       TICKETYA_JWT_SECRET: "${TICKETYA_JWT_SECRET:?Required}"
       TICKETYA_INTERNAL_KEY: "${TICKETYA_INTERNAL_KEY:?Required}"
       TICKETYA_DEMO_SEED: "${TICKETYA_DEMO_SEED:-false}"
@@ -187,7 +186,6 @@ services:
       - ./logs-centralizados:/logs
     depends_on:
       postgres-lugar: {condition: service_healthy}
-      redis: {condition: service_healthy}
     restart: unless-stopped
 
   ticket:

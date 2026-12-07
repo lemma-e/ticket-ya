@@ -8,13 +8,11 @@ import com.microserviciolugar.repository.AsientoRepository;
 import com.microserviciolugar.repository.LugarRepository;
 import com.microserviciolugar.repository.SectorRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.time.Instant;
 import java.math.BigDecimal;
@@ -35,8 +33,6 @@ public class LugarService {
     @Autowired
     private SectorRepository sectorRepository;
 
-    @Autowired
-    private StringRedisTemplate redisTemplate; // Para manejar el tiempo de 10 min
     @Autowired
     private LiberacionAsientoRepository liberacionAsientoRepository;
 
@@ -97,11 +93,6 @@ public class LugarService {
         // 6) Guardar los cambios en PostgreSQL
         asientoRepository.save(asiento);
 
-        // 7) Guardar la reserva en Redis
-        String clave = "reserva:asiento:" + idAsiento;
-        redisTemplate.opsForValue().set(
-                clave, idCliente, 10, TimeUnit.MINUTES);
-
         return asiento;
     }
 
@@ -133,11 +124,7 @@ public class LugarService {
                 !idEvento.equals(asiento.getSector().getIdEvento())) {
             throw new RuntimeException("El asiento no pertenece al evento");
         }
-        // 6) Verificar la reserva en Redis
-        String clienteRedis = redisTemplate.opsForValue().get("reserva:asiento:" + idAsiento);
-        if (!idCliente.equals(clienteRedis)) {
-            throw new RuntimeException("La reserva no esta vigente en Redis");
-        }
+
     }
 
     /**
@@ -183,8 +170,6 @@ public class LugarService {
         asiento.setReservaHasta(null);
         // 7) Guardar los cambios
         asientoRepository.save(asiento);
-        // 8) Eliminar la reserva de Redis
-        redisTemplate.delete("reserva:asiento:" + idAsiento);
     }
 
     /**
@@ -232,7 +217,6 @@ public class LugarService {
                 asiento.setIdClienteReserva(null);
                 asiento.setReservaHasta(null);
                 asientoRepository.save(asiento);
-                redisTemplate.delete("reserva:asiento:" + asiento.getId());
             }
         }
     }
@@ -417,8 +401,6 @@ public class LugarService {
         asiento.setReservaHasta(null);
         // 6) Guardar los cambios en PostgreSQL
         asientoRepository.save(asiento);
-        // 7) Eliminar la reserva temporal de Redis
-        redisTemplate.delete("reserva:asiento:" + idAsiento);
     }
 
 

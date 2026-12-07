@@ -13,7 +13,6 @@ import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.UUID;
 
 import com.microservicioticket.Repository.CompraRepository;
 import com.microservicioticket.entity.CompraEntity;
@@ -32,80 +31,6 @@ public class TicketService {
     private PagoMockService pagoMockService;
     @Autowired
     private CompraRepository compraRepository;
-
-    /**
-     * Emitir un ticket con una reserva valida
-     * Consultar Lugar antes de guardar
-     *
-     * @param ticket datos del ticket
-     * @return ticket emitido
-     */
-    @Transactional
-    public TicketEntity emitirTicket(TicketEntity ticket) {
-        // 1) Verificar los datos obligatorios
-        if (ticket.getIdAsiento() == null ||
-                ticket.getIdSector() == null ||
-                ticket.getIdCliente() == null ||
-                ticket.getIdCliente().isBlank() ||
-                ticket.getIdEvento() == null ||
-                ticket.getIdEvento().isBlank() ||
-                ticket.getPrecio() == null ||
-                ticket.getPrecio().signum() <= 0) {
-            throw new IllegalArgumentException("Datos del ticket incompletos");
-        }
-        try {
-            ticket.setPrecio(ImporteMonetario.positivo(ticket.getPrecio()));
-        } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException("Datos del ticket incompletos", ex);
-        }
-        // 2) Preparar los datos de la reserva
-        Map<String, Object> datosReserva = Map.of(
-                "idAsiento", ticket.getIdAsiento(),
-                "idCliente", ticket.getIdCliente(),
-                "idSector", ticket.getIdSector(),
-                "idEvento", ticket.getIdEvento()
-        );
-        // 3) Validar la reserva en Lugar
-        String url = URL_LUGAR + "/lugares/interno/reservas/validar";
-        restTemplate.postForEntity(
-                url,
-                datosReserva,
-                String.class
-        );
-        // Procesar el pago simulado
-        boolean pagoAprobado = pagoMockService.procesarPago(ticket.getIdCliente(), ticket.getPrecio());
-        // Verificar que el pago fue aprobado
-        if (!pagoAprobado) {
-            throw new IllegalStateException("El pago fue rechazado");
-        }
-        // 6) Generar el codigo QR
-        String codigoQR = "TICKETYA-" + UUID.randomUUID().toString().toUpperCase();
-        // 7) Preparar el ticket
-        ticket.setId(null);
-        ticket.setQrCode(codigoQR);
-        ticket.setEstadoDevolucion("SIN_SOLICITUD");
-        ticket.setUsado(false);
-        ticket.setIdAdministradorRevision(null);
-        ticket.setFechaRevision(null);
-        // 8) Guardar el ticket en PostgreSQL
-        TicketEntity ticketGuardado = ticketRepository.saveAndFlush(ticket);
-        // 9) Preparar los datos para confirmar la venta
-        Map<String, Object> datosVenta = Map.of(
-                "idAsiento", ticketGuardado.getIdAsiento(),
-                "idCliente", ticketGuardado.getIdCliente(),
-                "idTicket", ticketGuardado.getId()
-        );
-        // 10) Confirmar la venta en MicroServicioLugar
-        String urlConfirmacion = URL_LUGAR + "/lugares/asiento/confirmar";
-
-        restTemplate.postForEntity(
-                urlConfirmacion,
-                datosVenta,
-                String.class
-        );
-        // 11) Devolver el ticket emitido
-        return ticketGuardado;
-    }
 
     public TicketEntity obtenerTicket(Long id) {
         return ticketRepository.findById(id).orElse(null);

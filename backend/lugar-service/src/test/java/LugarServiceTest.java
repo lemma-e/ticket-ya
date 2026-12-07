@@ -9,7 +9,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
 
 import java.util.Optional;
 import java.util.List;
@@ -23,7 +22,6 @@ public class LugarServiceTest {
     @Mock private AsientoRepository asientoRepository;
     @Mock private SectorRepository sectorRepository;
     @Mock private StringRedisTemplate redisTemplate;
-    @Mock private ValueOperations<String, String> valueOperations;
     @InjectMocks private LugarService lugarService;
 
     @Test
@@ -31,7 +29,6 @@ public class LugarServiceTest {
         AsientoEntity asiento = new AsientoEntity();
         asiento.setEstado("DISPONIBLE");
         when(asientoRepository.findByIdWithLugar(1L)).thenReturn(Optional.of(asiento));
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
 
         AsientoEntity resultado = lugarService.reservarAsiento(1L, "cliente1");
         assertEquals("RESERVADO", resultado.getEstado());

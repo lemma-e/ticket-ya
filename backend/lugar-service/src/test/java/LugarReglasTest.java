@@ -13,11 +13,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -26,7 +24,6 @@ class LugarReglasTest {
     @Mock private AsientoRepository asientoRepository;
     @Mock private SectorRepository sectorRepository;
     @Mock private StringRedisTemplate redisTemplate;
-    @Mock private ValueOperations<String,String> valueOperations;
     @InjectMocks private LugarService lugarService;
 
     private AsientoEntity asiento(String estado) {
@@ -37,15 +34,15 @@ class LugarReglasTest {
     }
 
     @Test
-    void reservarAsientoPoneDiezMinutosDeTtl() {
+    void reservarAsientoPersisteDiezMinutosEnPostgres() {
         AsientoEntity a = asiento("DISPONIBLE");
         when(asientoRepository.findByIdWithLugar(11L)).thenReturn(Optional.of(a));
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         Instant antes = Instant.now();
         lugarService.reservarAsiento(11L,"cliente-1");
         assertEquals("RESERVADO",a.getEstado());
         assertFalse(a.getReservaHasta().isBefore(antes.plusSeconds(600)));
-        verify(valueOperations).set("reserva:asiento:11","cliente-1",10,TimeUnit.MINUTES);
+        verify(asientoRepository).save(a);
+        verifyNoInteractions(redisTemplate);
     }
 
     @ParameterizedTest
@@ -111,7 +108,7 @@ class LugarReglasTest {
     }
 
     @Test
-    void confirmaVentaYQuitaReservaRedis() {
+    void confirmaVentaYLimpiaReservaEnPostgres() {
         AsientoEntity a = asiento("RESERVADO");
         a.setIdClienteReserva("cliente-1");
         a.setReservaHasta(Instant.now().plusSeconds(600));
@@ -120,7 +117,7 @@ class LugarReglasTest {
         assertEquals("VENDIDO",a.getEstado());
         assertEquals(91L,a.getIdTicketVendido());
         assertNull(a.getReservaHasta());
-        verify(redisTemplate).delete("reserva:asiento:11");
+        verifyNoInteractions(redisTemplate);
         verify(asientoRepository).save(a);
     }
 
@@ -154,7 +151,7 @@ class LugarReglasTest {
         assertEquals("DISPONIBLE",a.getEstado());
         assertNull(a.getIdClienteReserva());
         verify(asientoRepository).save(a);
-        verify(redisTemplate).delete("reserva:asiento:11");
+        verifyNoInteractions(redisTemplate);
     }
 
     @Test

@@ -14,6 +14,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -31,9 +37,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 @Service
 public class CompraService {
+    private static final Logger log = LoggerFactory.getLogger(CompraService.class);
     private static final String URL_LUGAR = System.getenv().getOrDefault("TICKETYA_LUGAR_URL", "http://localhost:8083");
 
     private static final String URL_EVENTO = System.getenv().getOrDefault("TICKETYA_EVENTO_URL", "http://localhost:8082");
@@ -53,29 +61,27 @@ public class CompraService {
     private BloqueoVentaEventoService bloqueoVentaEventoService;
     @Autowired
     private ColaService colaService;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Value("${ticketya.compra.max-entradas:4}")
     private int maxEntradas;
 
     /** Comprar uno o varios asientos numerados. */
-    @Transactional
+    @Transactional(propagation = Propagation.NEVER)
     public CompraResponse comprar(CompraRequest request) {
         validarDatos(request);
-        bloquearCompra(request.getIdCliente(), request.getIdEvento());
-
-        return comprarComun(new DatosCompra(
+        return procesarCompra(new DatosCompra(
                 request.getIdCliente(), request.getIdEvento(), request.getIdSector(),
                 null, request.getIdsAsientos(), request.getIdsAsientos().size(),
                 request.getMedioPago(), claveNumerada(request), huellaNumerada(request)));
     }
 
     /** Comprar entradas de un sector NO_NUMERADO. */
-    @Transactional
+    @Transactional(propagation = Propagation.NEVER)
     public CompraResponse comprarGeneral(CompraGeneralRequest request) {
         validarDatosGeneral(request);
-        bloquearCompra(request.getIdCliente(), request.getIdEvento());
-
-        return comprarComun(new DatosCompra(
+        return procesarCompra(new DatosCompra(
                 request.getIdCliente(), request.getIdEvento(), request.getIdSector(),
                 request.getIdReserva(), List.of(), request.getCantidad(),
                 request.getMedioPago(), claveGeneral(request), huellaGeneral(request)));
@@ -95,7 +101,27 @@ public class CompraService {
         bloquearComprasClienteEvento(idCliente, idEvento);
     }
 
-    private CompraResponse comprarComun(DatosCompra datos) {
+    // Cada fase tiene un commit propio; nunca confirmar Lugar desde la transaccion
+    // que crea sus identificadores. No se permite una transaccion exterior.
+    private <T> T enTransaccion(Supplier<T> operacion) {
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        return tx.execute(status -> operacion.get());
+    }
+
+    private CompraResponse procesarCompra(DatosCompra datos) {
+        CompraResponse preparada = enTransaccion(() -> {
+            bloquearCompra(datos.idCliente(), datos.idEvento());
+            return prepararCompra(datos);
+        });
+        CompraResponse resultado = "PENDIENTE_CONFIRMACION".equals(preparada.getEstado())
+                ? confirmarConBloqueos(preparada.getIdCompra(), false, true)
+                : preparada;
+        avanzarFila(resultado, datos.idEvento(), datos.idCliente());
+        return resultado;
+    }
+
+    private CompraResponse prepararCompra(DatosCompra datos) {
         CompraEntity anterior = compraRepository.findByClaveIdempotencia(datos.clave()).orElse(null);
         if (anterior != null) {
             verificarReintento(anterior, datos.huella());
@@ -103,7 +129,7 @@ public class CompraService {
                     "PENDIENTE_CONFIRMACION".equals(anterior.getEstado())) {
                 throw new IllegalStateException("Evento cancelado, compra pendiente de revision");
             }
-            return reintentarCompra(anterior);
+            return respuestaReintentable(anterior);
         }
         if (bloqueoVentaEventoService.estaBloqueado(datos.idEvento())) {
             throw new IllegalStateException("El evento no admite nuevas compras");
@@ -130,9 +156,8 @@ public class CompraService {
 
         CompraEntity compra = guardarCompra(datos, total);
         List<TicketEntity> tickets = guardarTickets(datos, compra, precio);
-        // Mantener las confirmaciones y su recuperacion sin un segundo pago.
-        return datos.general() ? completarCompraGeneral(compra, tickets)
-                : completarCompraNumerada(compra, tickets);
+        // El resultado pendiente se compromete antes de cualquier confirmacion remota.
+        return respuesta(compra, tickets);
     }
 
     private void validarEventoYLimite(DatosCompra datos) {
@@ -222,35 +247,54 @@ public class CompraService {
      * Reintenta una compra pendiente sin cobrar nuevamente ni crear otro QR.
      * Es util cuando la respuesta de Lugar se pierde despues de confirmar.
      */
-    @Transactional
+    @Transactional(propagation = Propagation.NEVER)
     public CompraResponse reintentarConfirmacion(Long idCompra) {
-        CompraEntity compra = compraRepository.findById(idCompra)
-                .orElseThrow(() -> new IllegalArgumentException("Compra no encontrada"));
-        bloqueoVentaEventoService.bloquearOperacion(compra.getIdEvento());
-        bloquearComprasClienteEvento(compra.getIdCliente(), compra.getIdEvento());
-        entityManager.refresh(compra);
-        if (bloqueoVentaEventoService.estaBloqueado(compra.getIdEvento()) &&
-                "PENDIENTE_CONFIRMACION".equals(compra.getEstado())) {
-            throw new IllegalStateException("Evento cancelado: recuperacion solo por el proceso de reintegros");
+        CompraResponse resultado = confirmarConBloqueos(idCompra, false, false);
+        if ("CONFIRMADA".equals(resultado.getEstado()) && !resultado.getTickets().isEmpty()) {
+            TicketEntity ticket = resultado.getTickets().get(0);
+            avanzarFila(resultado, ticket.getIdEvento(), ticket.getIdCliente());
         }
-        return reintentarCompra(compra);
+        return resultado;
     }
 
     /** Recuperacion interna durante cancelacion: no procesa un segundo pago. */
-    @Transactional
+    @Transactional(propagation = Propagation.NEVER)
     public CompraResponse reintentarParaCancelacion(Long idCompra) {
-        CompraEntity compra = compraRepository.findById(idCompra)
-                .orElseThrow(() -> new IllegalArgumentException("Compra no encontrada"));
-        bloqueoVentaEventoService.bloquearOperacion(compra.getIdEvento());
-        bloquearComprasClienteEvento(compra.getIdCliente(), compra.getIdEvento());
-        entityManager.refresh(compra);
-        if (!bloqueoVentaEventoService.estaBloqueado(compra.getIdEvento())) {
-            throw new IllegalStateException("El evento aun admite ventas");
-        }
-        return reintentarCompra(compra);
+        return confirmarConBloqueos(idCompra, true, false);
     }
 
-    private CompraResponse reintentarCompra(CompraEntity compra) {
+    private CompraResponse confirmarConBloqueos(Long idCompra,
+                                                 boolean desdeCancelacion,
+                                                 boolean continuacionCompra) {
+        return enTransaccion(() -> {
+            CompraEntity compra = compraRepository.findById(idCompra)
+                    .orElseThrow(() -> new IllegalArgumentException("Compra no encontrada"));
+            bloquearCompra(compra.getIdCliente(), compra.getIdEvento());
+            // El estado pudo cambiar mientras esperabamos el bloqueo.
+            entityManager.refresh(compra);
+
+            boolean bloqueado = bloqueoVentaEventoService.estaBloqueado(compra.getIdEvento());
+            if (desdeCancelacion && !bloqueado) {
+                throw new IllegalStateException("El evento aun admite ventas");
+            }
+            if (!desdeCancelacion && bloqueado &&
+                    "PENDIENTE_CONFIRMACION".equals(compra.getEstado())) {
+                // Si la cancelacion gano entre commits, conservar la compra durable
+                // para el proceso de reintegros, sin confirmar desde el flujo normal.
+                if (continuacionCompra) return respuestaReintentable(compra);
+                throw new IllegalStateException("Evento cancelado: recuperacion solo por el proceso de reintegros");
+            }
+
+            CompraResponse actual = respuestaReintentable(compra);
+            if ("CONFIRMADA".equals(actual.getEstado())) return actual;
+            if (compra.getIdReservaGeneral() != null) {
+                return completarCompraGeneral(compra, actual.getTickets());
+            }
+            return completarCompraNumerada(compra, actual.getTickets());
+        });
+    }
+
+    private CompraResponse respuestaReintentable(CompraEntity compra) {
         List<TicketEntity> tickets = ticketRepository.findByIdCompra(compra.getId());
         if ("CONFIRMADA".equals(compra.getEstado())) return respuesta(compra, tickets);
         if (!"PENDIENTE_CONFIRMACION".equals(compra.getEstado())) {
@@ -259,8 +303,17 @@ public class CompraService {
         if (tickets.isEmpty() || tickets.size() != compra.getCantidadEntradas()) {
             throw new IllegalStateException("La compra pendiente tiene tickets incompletos");
         }
-        if (compra.getIdReservaGeneral() != null) return completarCompraGeneral(compra, tickets);
-        return completarCompraNumerada(compra, tickets);
+        return respuesta(compra, tickets);
+    }
+
+    // Solo despues del commit confirmado. Redis no puede revertir la compra.
+    private void avanzarFila(CompraResponse respuesta, String idEvento, String idCliente) {
+        if (!"CONFIRMADA".equals(respuesta.getEstado())) return;
+        try {
+            colaService.finalizarCompra(idEvento, idCliente);
+        } catch (RuntimeException e) {
+            log.warn("Compra {} confirmada pero no se pudo liberar el turno de fila", respuesta.getIdCompra(), e);
+        }
     }
 
     /**

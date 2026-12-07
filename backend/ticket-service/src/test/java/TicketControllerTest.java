@@ -8,11 +8,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.ResourceAccessException;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -23,48 +20,6 @@ public class TicketControllerTest {
 
     @InjectMocks
     private TicketController ticketController;
-
-    @Test
-    public void testEmitir_Exitoso() {
-        TicketEntity ticket = new TicketEntity();
-        ticket.setId(10L);
-        when(ticketService.emitirTicket(ticket)).thenReturn(ticket);
-        ResponseEntity<?> respuesta = ticketController.emitir(ticket);
-        assertEquals(HttpStatus.CREATED, respuesta.getStatusCode());
-        assertSame(ticket, respuesta.getBody());
-    }
-
-    @Test
-    public void testEmitir_DatosInvalidos() {
-        when(ticketService.emitirTicket(any(TicketEntity.class)))
-                .thenThrow(new IllegalArgumentException("Datos del ticket incompletos"));
-        ResponseEntity<?> respuesta = ticketController.emitir(new TicketEntity());
-        assertEquals(HttpStatus.BAD_REQUEST, respuesta.getStatusCode());
-    }
-
-    @Test
-    public void testEmitir_PagoRechazado() {
-        when(ticketService.emitirTicket(any(TicketEntity.class)))
-                .thenThrow(new IllegalStateException("El pago fue rechazado"));
-        ResponseEntity<?> respuesta = ticketController.emitir(new TicketEntity());
-        assertEquals(HttpStatus.CONFLICT, respuesta.getStatusCode());
-    }
-
-    @Test
-    public void testEmitir_ReservaRechazada() {
-        when(ticketService.emitirTicket(any(TicketEntity.class)))
-                .thenThrow(new HttpClientErrorException(HttpStatus.CONFLICT, "Reserva vencida"));
-        ResponseEntity<?> respuesta = ticketController.emitir(new TicketEntity());
-        assertEquals(HttpStatus.CONFLICT, respuesta.getStatusCode());
-    }
-
-    @Test
-    public void testEmitir_LugarNoDisponible() {
-        when(ticketService.emitirTicket(any(TicketEntity.class)))
-                .thenThrow(new ResourceAccessException("Lugar no responde"));
-        ResponseEntity<?> respuesta = ticketController.emitir(new TicketEntity());
-        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, respuesta.getStatusCode());
-    }
 
     @Test
     public void testObtener_TicketExistente() {

@@ -9,9 +9,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDateTime;
@@ -25,10 +23,6 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 public class TicketServiceTest {
 
-    private static final String URL_VALIDAR =
-            "http://localhost:8083/lugares/interno/reservas/validar";
-    private static final String URL_CONFIRMAR =
-            "http://localhost:8083/lugares/asiento/confirmar";
     private static final String URL_EVENTO =
             "http://localhost:8082/evento/evento-prueba";
     private static final String URL_LIBERAR =
@@ -63,130 +57,6 @@ public class TicketServiceTest {
     private void simularEvento(LocalDateTime fecha) {
         when(restTemplate.getForObject(eq(URL_EVENTO), eq(Map.class)))
                 .thenReturn(Map.of("fechaHora", fecha.toString()));
-    }
-
-    // Simular la generacion del ID que hace PostgreSQL
-    private void simularGuardadoDeEmision() {
-        when(ticketRepository.saveAndFlush(any(TicketEntity.class)))
-                .thenAnswer(invocacion -> {
-                    TicketEntity guardado = invocacion.getArgument(0);
-                    guardado.setId(10L);
-                    return guardado;
-                });
-    }
-
-    @Test
-    public void testEmision_DatosIncompletos() {
-        // 1) Verificar que no se acepten datos obligatorios vacios
-        TicketEntity ticket = ticketDePrueba();
-        ticket.setIdAsiento(null);
-        assertThrows(IllegalArgumentException.class, () -> ticketService.emitirTicket(ticket));
-        ticket.setIdAsiento(1L);
-        ticket.setIdCliente(" ");
-        assertThrows(IllegalArgumentException.class, () -> ticketService.emitirTicket(ticket));
-        ticket.setIdCliente("cliente1");
-        ticket.setIdEvento(null);
-        assertThrows(IllegalArgumentException.class, () -> ticketService.emitirTicket(ticket));
-        ticket.setIdEvento("evento-prueba");
-        ticket.setPrecio(new BigDecimal("0.00"));
-        assertThrows(IllegalArgumentException.class, () -> ticketService.emitirTicket(ticket));
-        verifyNoInteractions(ticketRepository, restTemplate, pagoMockService);
-    }
-
-    @Test
-    public void testEmision_ReservaRechazada() {
-        // 1) Lugar informa que la reserva no corresponde
-        when(restTemplate.postForEntity(eq(URL_VALIDAR), any(), eq(String.class)))
-                .thenThrow(new HttpClientErrorException(HttpStatus.CONFLICT, "Reserva invalida"));
-        assertThrows(HttpClientErrorException.class,
-                () -> ticketService.emitirTicket(ticketDePrueba()));
-        // 2) No cobrar ni guardar
-        verifyNoInteractions(pagoMockService, ticketRepository);
-    }
-
-    @Test
-    public void testEmision_LugarNoDisponible() {
-        when(restTemplate.postForEntity(eq(URL_VALIDAR), any(), eq(String.class)))
-                .thenThrow(new ResourceAccessException("Lugar no disponible"));
-        assertThrows(ResourceAccessException.class,
-                () -> ticketService.emitirTicket(ticketDePrueba()));
-        verifyNoInteractions(pagoMockService, ticketRepository);
-    }
-
-    @Test
-    public void testEmision_PagoRechazado() {
-        when(pagoMockService.procesarPago("cliente1", new BigDecimal("15000.00"))).thenReturn(false);
-        IllegalStateException error = assertThrows(IllegalStateException.class,
-                () -> ticketService.emitirTicket(ticketDePrueba()));
-        assertEquals("El pago fue rechazado", error.getMessage());
-        verify(ticketRepository, never()).saveAndFlush(any(TicketEntity.class));
-        verify(restTemplate, never()).postForEntity(eq(URL_CONFIRMAR), any(), eq(String.class));
-    }
-
-    @Test
-    public void testEmision_ErrorEnPago() {
-        when(pagoMockService.procesarPago("cliente1", new BigDecimal("15000.00")))
-                .thenThrow(new RuntimeException("Error pasarela"));
-        assertThrows(RuntimeException.class,
-                () -> ticketService.emitirTicket(ticketDePrueba()));
-        verifyNoInteractions(ticketRepository);
-    }
-
-    @Test
-    public void testEmision_PagoAprobado() {
-        when(pagoMockService.procesarPago("cliente1", new BigDecimal("15000.00"))).thenReturn(true);
-        simularGuardadoDeEmision();
-
-        TicketEntity resultado = ticketService.emitirTicket(ticketDePrueba());
-
-        assertEquals(10L, resultado.getId());
-        assertTrue(resultado.getQrCode().startsWith("TICKETYA-"));
-        assertEquals("SIN_SOLICITUD", resultado.getEstadoDevolucion());
-        assertFalse(resultado.isUsado());
-        verify(ticketRepository).saveAndFlush(any(TicketEntity.class));
-        verify(restTemplate).postForEntity(eq(URL_VALIDAR), any(), eq(String.class));
-        verify(restTemplate).postForEntity(eq(URL_CONFIRMAR), any(), eq(String.class));
-    }
-
-    @Test
-    public void testEmision_ErrorAlGuardar() {
-        when(pagoMockService.procesarPago("cliente1", new BigDecimal("15000.00"))).thenReturn(true);
-        when(ticketRepository.saveAndFlush(any(TicketEntity.class)))
-                .thenThrow(new RuntimeException("Error PostgreSQL"));
-
-        assertThrows(RuntimeException.class,
-                () -> ticketService.emitirTicket(ticketDePrueba()));
-        verify(restTemplate, never()).postForEntity(eq(URL_CONFIRMAR), any(), eq(String.class));
-    }
-
-
-    @Test
-    public void testEmision_ConfirmacionRechazada() {
-        // 1) Simular el pago aprobado
-        when(pagoMockService.procesarPago("cliente1", new BigDecimal("15000.00")))
-                .thenReturn(true);
-        // 2) Simular el guardado del ticket
-        simularGuardadoDeEmision();
-        // 3) Simular una reserva valida
-        doReturn(ResponseEntity.ok("Reserva valida"))
-                .when(restTemplate)
-                .postForEntity(eq(URL_VALIDAR), any(), eq(String.class));
-        // 4) Simular que Lugar rechaza la confirmacion
-        doThrow(new HttpClientErrorException(
-                HttpStatus.CONFLICT, "Reserva vencida"))
-                .when(restTemplate)
-                .postForEntity(eq(URL_CONFIRMAR), any(), eq(String.class));
-        // 5) Verificar que se informe el error
-        assertThrows(
-                HttpClientErrorException.class,
-                () -> ticketService.emitirTicket(ticketDePrueba())
-        );
-        // 6) Verificar que se intento guardar y confirmar
-        verify(ticketRepository)
-                .saveAndFlush(any(TicketEntity.class));
-        verify(restTemplate).postForEntity(
-                eq(URL_CONFIRMAR), any(), eq(String.class)
-        );
     }
 
     @Test
