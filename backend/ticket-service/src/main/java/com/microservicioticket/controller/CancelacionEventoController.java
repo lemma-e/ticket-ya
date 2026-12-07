@@ -7,7 +7,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientException;
 import java.util.List;
 import java.util.Map;
 
@@ -46,8 +51,21 @@ public class CancelacionEventoController {
     /** Consultar cuantas entradas siguen pendientes de reintegro */
     @GetMapping("/eventos/{idEvento}/estado-cancelacion")
     @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ORGANIZADOR')")
-    public ResponseEntity<Map<String, Object>> estado(@PathVariable String idEvento) {
-        return ResponseEntity.ok(cancelacionService.consultar(idEvento));
+    public ResponseEntity<Map<String, Object>> estado(@PathVariable String idEvento,
+                                                      Authentication autenticacion) {
+        try {
+            return ResponseEntity.ok(cancelacionService.consultar(idEvento, autenticacion));
+        } catch (AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        } catch (HttpClientErrorException.NotFound e) {
+            return ResponseEntity.notFound().build();
+        } catch (ResourceAccessException e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        } catch (RestClientException e) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        }
     }
 
     /** Avisos persistidos en Ticket, la bandeja activa esta en Cliente */
