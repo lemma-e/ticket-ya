@@ -1,4 +1,4 @@
-import com.microservicioticket.config.ReintentoGetInterceptor;
+import com.ticketya.http.ReintentoGetInterceptor;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpRequest;

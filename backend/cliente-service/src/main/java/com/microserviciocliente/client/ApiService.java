@@ -7,7 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import com.ticketya.http.HttpClientFactory;
 import java.util.List;
 
 @Service
@@ -23,40 +23,15 @@ public class ApiService {
             @Value("${ticketya.http.connect-timeout-ms:2000}") int connectTimeout,
             @Value("${ticketya.http.read-timeout-ms:5000}") int readTimeout) {
 
-        if (connectTimeout <= 0 || readTimeout <= 0) {
-            throw new IllegalArgumentException(
-                    "Los timeouts HTTP deben ser mayores que cero");
-        }
+        RestClient.Builder configurado = builder.clone()
+                .requestFactory(HttpClientFactory.requestFactory(
+                        connectTimeout, readTimeout))
+                .requestInterceptor(HttpClientFactory.traceInterceptor());
 
-        SimpleClientHttpRequestFactory factory =
-                new SimpleClientHttpRequestFactory();
-
-        factory.setConnectTimeout(connectTimeout);
-        factory.setReadTimeout(readTimeout);
-
-        this.restClientEvento = builder.clone()
-                .requestFactory(factory)
-                .requestInterceptor((request, body, execution) -> {
-                    String trace = org.slf4j.MDC.get("traceId");
-                    if (trace != null) {
-                        request.getHeaders().set("X-Trace-Id", trace);
-                    }
-                    return execution.execute(request, body);
-                })
-                .baseUrl(urlEvento)
-                .build();
-
-        this.restClientLugar = builder.clone()
-                .requestFactory(factory)
-                .requestInterceptor((request, body, execution) -> {
-                    String trace = org.slf4j.MDC.get("traceId");
-                    if (trace != null) {
-                        request.getHeaders().set("X-Trace-Id", trace);
-                    }
-                    return execution.execute(request, body);
-                })
-                .baseUrl(urlLugar)
-                .build();
+        this.restClientEvento = configurado.clone()
+                .baseUrl(urlEvento).build();
+        this.restClientLugar = configurado.clone()
+                .baseUrl(urlLugar).build();
     }
 
     // Busca los eventos publicados con su precio desde el servicio Evento

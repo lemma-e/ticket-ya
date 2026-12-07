@@ -1,4 +1,4 @@
-import com.microServicioEvento.config.CircuitBreakerGetInterceptor;
+import com.ticketya.http.CircuitBreakerGetInterceptor;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpRequest;

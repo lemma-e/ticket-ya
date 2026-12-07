@@ -1,4 +1,4 @@
-package com.microservicioticket.config;
+package com.ticketya.http;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;

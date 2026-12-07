@@ -1,4 +1,4 @@
-package com.microServicioEvento.config;
+package com.ticketya.http;
 
 import java.io.IOException;
 import org.slf4j.Logger;
