@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -109,7 +110,12 @@ class RecomendacionServiceTest {
         EventoEntityDTO e1 = evento("e1", "TEATRO", 3L);
         EventoEntityDTO e2 = evento("e2", "RECITAL", 3L);
         preparar("c1", List.of(propia), List.of(e1, e2));
-        when(preferenciasRepository.findAll()).thenReturn(List.of(propia, otraSimilar, favoritaAjena));
+        when(preferenciasRepository.streamByIdClienteNot("c1"))
+                .thenAnswer(inv -> Stream.of(otraSimilar, favoritaAjena));
+
+        when(preferenciasRepository
+                .streamByIdClienteInAndIdEventoIsNotNull(List.of("c2")))
+                .thenAnswer(inv -> Stream.of(favoritaAjena));
 
         assertEquals(List.of("e2"), recomendacionService.obtenerRecomendaciones("c1")
                 .stream().map(EventoEntityDTO::getId).toList());
@@ -124,7 +130,8 @@ class RecomendacionServiceTest {
         PreferenciasEntity otroEvento = pref("c2");
         otroEvento.setIdEvento("e2");
         preparar("c1", List.of(propia), List.of(evento("e2", "RECITAL", 3L)));
-        when(preferenciasRepository.findAll()).thenReturn(List.of(otra, otroEvento));
+        when(preferenciasRepository.streamByIdClienteNot("c1"))
+                .thenAnswer(inv -> Stream.of(otra, otroEvento));
 
         assertTrue(recomendacionService.obtenerRecomendaciones("c1").isEmpty());
     }
@@ -174,5 +181,69 @@ class RecomendacionServiceTest {
         List<EventoEntityDTO> resultado = recomendacionService.obtenerRecomendaciones("c1");
         assertEquals(20, resultado.size());
         assertEquals(20, resultado.stream().map(EventoEntityDTO::getId).distinct().count());
+    }
+
+    @Test
+    void evitaCargarTodasLasPreferenciasYConservaAfinidad() {
+        PreferenciasEntity propia = pref("c1");
+        propia.setCiudad(" TANDÍL ");
+
+        preparar("c1", List.of(propia), List.of(
+                evento("e1", "TEATRO", 1L),
+                evento("e2", "RECITAL", 2L),
+                evento("e3", "DEPORTE", 3L)
+        ));
+
+        List<PreferenciasEntity> todas = new ArrayList<>();
+        todas.add(propia);
+
+        for (String cliente : List.of("c2", "c3", "c4")) {
+            PreferenciasEntity afinidad = pref(cliente);
+            afinidad.setCiudad("tandíl");
+            todas.add(afinidad);
+
+            PreferenciasEntity favorita = pref(cliente);
+            favorita.setIdEvento(
+                    "c2".equals(cliente) ? "e2" : "e1");
+
+            todas.add(favorita);
+
+            if ("c2".equals(cliente)) {
+                todas.add(favorita);
+                todas.add(favorita);
+            }
+        }
+
+        for (int i = 0; i < 1000; i++) {
+            PreferenciasEntity ajena = pref("otro-" + i);
+            ajena.setIdEvento("e3");
+            todas.add(ajena);
+        }
+
+        when(preferenciasRepository.streamByIdClienteNot("c1"))
+                .thenAnswer(inv -> todas.stream()
+                        .filter(p -> !"c1".equals(p.getIdCliente())));
+
+        when(preferenciasRepository
+                .streamByIdClienteInAndIdEventoIsNotNull(anyList()))
+                .thenAnswer(inv -> {
+                    List<String> lote = inv.getArgument(0);
+
+                    return todas.stream()
+                            .filter(p -> lote.contains(p.getIdCliente()))
+                            .filter(p -> p.getIdEvento() != null);
+                });
+
+        assertEquals(List.of("e1", "e2"),
+                recomendacionService.obtenerRecomendaciones("c1")
+                        .stream()
+                        .map(EventoEntityDTO::getId)
+                        .toList());
+
+        verify(preferenciasRepository, never()).findAll();
+        verify(preferenciasRepository)
+                .streamByIdClienteInAndIdEventoIsNotNull(argThat(lote ->
+                        lote.size() == 3
+                                && lote.containsAll(List.of("c2", "c3", "c4"))));
     }
 }

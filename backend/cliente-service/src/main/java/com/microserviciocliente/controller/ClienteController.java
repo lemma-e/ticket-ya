@@ -9,6 +9,8 @@ import com.microserviciocliente.dto.EventoEntityDTO;
 import com.microserviciocliente.dto.NotificacionRequest;
 import com.microserviciocliente.dto.NotificacionPublicacionRequest;
 import com.microserviciocliente.servise.NotificacionService;
+import com.microserviciocliente.dto.ClienteRegistroRequest;
+import com.microserviciocliente.dto.ClienteResponse;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -22,6 +24,7 @@ import com.microserviciocliente.servise.PreferenciasService;
 import com.microserviciocliente.servise.RecomendacionService;
 import org.springframework.web.client.RestClientException;
 import java.util.NoSuchElementException;
+
 
 @RestController
 @RequestMapping("/clientes")
@@ -41,22 +44,30 @@ public class ClienteController {
     @Autowired
     private LoginService loginService;
 
-    // ENDPOINT: Crear un cliente
-    // POST http://localhost:8081/clientes
     @PostMapping
-    public ResponseEntity<ClienteEntity> crearCliente(@RequestBody ClienteEntity cliente) {
-        // El ID lo genera el servidor, nunca se puede sobrescribir una cuenta desde el registro
-        if (cliente == null || (cliente.getId() != null && !cliente.getId().isBlank())) {
+    public ResponseEntity<ClienteResponse> crearCliente(
+            @RequestBody ClienteRegistroRequest solicitud) {
+
+        if (solicitud == null ||
+                (solicitud.id() != null && !solicitud.id().isBlank())) {
             return ResponseEntity.badRequest().build();
         }
-        ClienteEntity nuevoCliente;
+
+        ClienteEntity cliente = new ClienteEntity();
+        cliente.setId(solicitud.id());
+        cliente.setNombre(solicitud.nombre());
+        cliente.setEmail(solicitud.email());
+        cliente.setPassword(solicitud.password());
+
         try {
-            nuevoCliente = clienteService.save(cliente);
+            ClienteEntity nuevoCliente = clienteService.save(cliente);
+
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(ClienteResponse.desde(nuevoCliente));
+
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
-        // Devolvemos el cliente creado con un estado 201 (Created)
-        return new ResponseEntity<>(nuevoCliente, HttpStatus.CREATED);
     }
 
     // ENDPOINT: Guardar preferencias de un cliente
@@ -86,24 +97,28 @@ public class ClienteController {
         }
     }
 
-    // ENDPOINT: Obtener un cliente por su ID
-    // GET http://localhost:8081/clientes/{id}
     @GetMapping("/{id}")
     @PreAuthorize("#id == authentication.name or hasRole('ADMINISTRADOR')")
-    public ResponseEntity<ClienteEntity> obtenerCliente(@PathVariable String id) {
+    public ResponseEntity<ClienteResponse> obtenerCliente(
+            @PathVariable String id) {
+
         ClienteEntity cliente = clienteService.findById(id);
-        if (cliente != null) {
-            return ResponseEntity.ok(cliente); // 200 OK
-        } else {
-            return ResponseEntity.notFound().build(); // 404 Not Found
-        }
+
+        return cliente != null
+                ? ResponseEntity.ok(ClienteResponse.desde(cliente))
+                : ResponseEntity.notFound().build();
     }
-    // Registrar o actualizar el correo del cliente para el envio SMTP
+
     @PatchMapping("/{id}/email")
     @PreAuthorize("#id == authentication.name or hasRole('ADMINISTRADOR')")
-    public ResponseEntity<?> actualizarEmail(@PathVariable String id, @RequestBody java.util.Map<String, String> datos) {
+    public ResponseEntity<?> actualizarEmail(
+            @PathVariable String id,
+            @RequestBody java.util.Map<String, String> datos) {
+
         try {
-            return ResponseEntity.ok(clienteService.actualizarEmail(id, datos.get("email")));
+            return ResponseEntity.ok(ClienteResponse.desde(
+                    clienteService.actualizarEmail(id, datos.get("email"))));
+
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }

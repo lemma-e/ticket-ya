@@ -63,7 +63,7 @@ docker exec ticketya-mongodb-test mongosh --quiet --eval "db.adminCommand({ping:
 Ejecutar las pruebas:
 
 ```powershell
-mvn -f backend/cliente-service/pom.xml "-Dtest=PreferenciasOwnershipIT,PreferenciasAuthorizationIT" test
+mvn -f backend/cliente-service/pom.xml "-Dtest=PreferenciasOwnershipIT,PreferenciasAuthorizationIT,RecomendacionMongoIT" test
 ```
 
 Detener el contenedor de pruebas:
