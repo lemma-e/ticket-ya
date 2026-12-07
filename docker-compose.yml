@@ -107,8 +107,12 @@ services:
 
   cliente:
     profiles: [apps]
-    build: ./backend/cliente-service
+    build:
+      context: ./backend
+      dockerfile: cliente-service/Dockerfile
     environment:
+      TICKETYA_HTTP_CONNECT_TIMEOUT_MS: "${TICKETYA_HTTP_CONNECT_TIMEOUT_MS:-2000}"
+      TICKETYA_HTTP_READ_TIMEOUT_MS: "${TICKETYA_HTTP_READ_TIMEOUT_MS:-5000}"
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-cliente:5432/ticketya_clientes
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: "${TICKETYA_DB_PASSWORD:?Required}"
@@ -138,8 +142,16 @@ services:
 
   evento:
     profiles: [apps]
-    build: ./backend/evento-service
+    build:
+      context: ./backend
+      dockerfile: evento-service/Dockerfile
     environment:
+      TICKETYA_HTTP_CONNECT_TIMEOUT_MS: "${TICKETYA_HTTP_CONNECT_TIMEOUT_MS:-2000}"
+      TICKETYA_HTTP_READ_TIMEOUT_MS: "${TICKETYA_HTTP_READ_TIMEOUT_MS:-5000}"
+      TICKETYA_HTTP_GET_RETRIES: "${TICKETYA_HTTP_GET_RETRIES:-1}"
+      TICKETYA_HTTP_RETRY_DELAY_MS: "${TICKETYA_HTTP_RETRY_DELAY_MS:-150}"
+      TICKETYA_CB_FALLOS: "${TICKETYA_CB_FALLOS:-3}"
+      TICKETYA_CB_PAUSA_MS: "${TICKETYA_CB_PAUSA_MS:-10000}"
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-evento:5432/ticketya_eventos
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: "${TICKETYA_DB_PASSWORD:?Required}"
@@ -180,8 +192,16 @@ services:
 
   ticket:
     profiles: [apps]
-    build: ./backend/ticket-service
+    build:
+      context: ./backend
+      dockerfile: ticket-service/Dockerfile
     environment:
+      TICKETYA_HTTP_CONNECT_TIMEOUT_MS: "${TICKETYA_HTTP_CONNECT_TIMEOUT_MS:-2000}"
+      TICKETYA_HTTP_READ_TIMEOUT_MS: "${TICKETYA_HTTP_READ_TIMEOUT_MS:-5000}"
+      TICKETYA_HTTP_GET_RETRIES: "${TICKETYA_HTTP_GET_RETRIES:-1}"
+      TICKETYA_HTTP_RETRY_DELAY_MS: "${TICKETYA_HTTP_RETRY_DELAY_MS:-150}"
+      TICKETYA_CB_FALLOS: "${TICKETYA_CB_FALLOS:-3}"
+      TICKETYA_CB_PAUSA_MS: "${TICKETYA_CB_PAUSA_MS:-10000}"
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-ticket:5432/ticketya_tickets
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: "${TICKETYA_DB_PASSWORD:?Required}"

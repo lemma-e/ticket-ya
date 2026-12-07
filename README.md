@@ -39,6 +39,8 @@ docker compose --profile apps up -d --build
 - API Gateway: http://localhost:8080
 - Mailpit: http://localhost:8025
 
+[Compilacion Maven y configuracion HTTP compartida](docs/http-client-build.md)
+
 ## Autores
 
 - **Ignacio Lemma:** desarrollador y responsable de la evolución de Ticket-Ya 2.0
