@@ -5,9 +5,14 @@ import com.microservicioticket.Repository.TicketRepository;
 import com.microservicioticket.entity.CompraEntity;
 import com.microservicioticket.entity.TicketEntity;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -127,11 +132,45 @@ public class CancelacionEventoService {
     }
 
     /** Consultar el avance sin iniciar otro reintegro */
-    public Map<String, Object> consultar(String idEvento) {
+    public Map<String, Object> consultar(String idEvento, Authentication autenticacion) {
         if (idEvento == null || idEvento.isBlank()) {
             throw new IllegalArgumentException("Evento no valido");
         }
+        if (autenticacion == null || !autenticacion.isAuthenticated()
+                || autenticacion.getName() == null || autenticacion.getName().isBlank()) {
+            throw new AccessDeniedException("Identidad no autorizada");
+        }
+
+        boolean administrador = autenticacion.getAuthorities().stream()
+                .anyMatch(autoridad -> "ROLE_ADMINISTRADOR".equals(autoridad.getAuthority()));
+        if (!administrador) {
+            boolean organizador = autenticacion.getAuthorities().stream()
+                    .anyMatch(autoridad -> "ROLE_ORGANIZADOR".equals(autoridad.getAuthority()));
+            if (!organizador) {
+                throw new AccessDeniedException("Rol no autorizado");
+            }
+            verificarTitularidad(idEvento, autenticacion.getName());
+        }
+
+        // No leer tickets ni avisos hasta verificar el permiso.
         return construirResumen(idEvento, List.of());
+    }
+
+    private void verificarTitularidad(String idEvento, String solicitante) {
+        URI uri = UriComponentsBuilder.fromUriString(URL_EVENTO)
+                .pathSegment("evento", "{idEvento}")
+                .encode()
+                .buildAndExpand(idEvento)
+                .toUri();
+
+        Map<?, ?> evento = restTemplate.getForObject(uri, Map.class);
+        if (evento == null || !idEvento.equals(evento.get("id"))
+                || !(evento.get("organizador") instanceof String propietario) || propietario.isBlank()) {
+            throw new RestClientException("Respuesta de Evento no valida para verificar titularidad");
+        }
+        if (!solicitante.equals(propietario)) {
+            throw new AccessDeniedException("Evento ajeno");
+        }
     }
 
     private Map<String, Object> construirResumen(String idEvento, List<String> errores) {

@@ -11,6 +11,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.security.authentication.TestingAuthenticationToken;
 import java.util.List;
 import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
@@ -45,7 +46,8 @@ class CancelacionEventoServiceTest {
         when(ticketRepository.findByIdEventoOrderByIdAsc("evento-1"))
                 .thenReturn(List.of(ticket(1L,"cliente-1","DEVUELTA"),ticket(2L,"cliente-2","SIN_SOLICITUD")));
         when(avisoCancelacionService.contarPorEvento("evento-1")).thenReturn(2L);
-        Map<String,Object> r=service.consultar("evento-1");
+        Map<String,Object> r=service.consultar("evento-1",
+                new TestingAuthenticationToken("admin", null, "ROLE_ADMINISTRADOR"));
         assertEquals(2,r.get("totalTickets"));
         assertEquals(1,r.get("devueltos"));
         assertEquals(1,r.get("pendientes"));

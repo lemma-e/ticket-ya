@@ -538,6 +538,8 @@ paths:
       tags:
       - Ticket
       summary: Consultar devoluciones y avisos de un evento cancelado
+      description: El administrador tiene acceso global. El organizador solo puede consultar
+        eventos de su titularidad, verificada en Evento a partir del sujeto autenticado.
       parameters:
       - name: idEvento
         in: path
@@ -552,14 +554,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EstadoCancelacion'
+        '400':
+          description: Identificador de evento invalido
         '401':
           description: JWT faltante o invalido
         '403':
-          description: Usuario autenticado pero sin permisos para esta operacion
+          description: Rol insuficiente o evento ajeno al organizador
+        '404':
+          description: Evento inexistente al verificar titularidad
+        '502':
+          description: Error remoto o respuesta invalida al verificar titularidad
+        '503':
+          description: Servicio Evento no disponible al verificar titularidad
       security:
       - bearerAuth: []
       x-roles:
       - ADMINISTRADOR
+      - ORGANIZADOR
   /ticket/avisos-cancelacion:
     get:
       tags:
