@@ -13,7 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean; // <--- IMPORTANTE
 import org.springframework.data.redis.core.StringRedisTemplate; // <--- IMPORTANTE
 import org.springframework.data.redis.core.ValueOperations;
-
+import org.springframework.dao.DataIntegrityViolationException;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -235,6 +235,122 @@ LugarConcurrencyTest {
         assertEquals(0, finalSector.getCuposReservados());
         assertEquals(1, finalSector.getCuposVendidos());
         assertEquals(1, ventaGeneralRepository.findByIdReservaGeneral(idReserva).size());
+    }
+
+    @Test
+    void testNoDuplicarAsientoFisicoEnPostgres() {
+        SectorEntity sector = new SectorEntity();
+        sector.setNombre("VIP prueba unicidad");
+        sector.setTipo("NUMERADO");
+
+        SectorEntity guardado = sectorRepository.saveAndFlush(sector);
+
+        AsientoEntity primero = new AsientoEntity();
+        primero.setSector(guardado);
+        primero.setFila("A");
+        primero.setColumna(10);
+        primero.setEstado("DISPONIBLE");
+
+        asientoRepository.saveAndFlush(primero);
+
+        AsientoEntity duplicado = new AsientoEntity();
+        duplicado.setSector(guardado);
+        duplicado.setFila(" a ");
+        duplicado.setColumna(10);
+        duplicado.setEstado("DISPONIBLE");
+
+        assertAll(
+                () -> assertThrows(
+                        DataIntegrityViolationException.class,
+                        () -> asientoRepository.saveAndFlush(duplicado)
+                ),
+                () -> assertEquals(
+                        1L,
+                        asientoRepository.countBySector_Id(guardado.getId())
+                )
+        );
+    }
+
+    @Test
+    void testPermiteAsientosEnDistintasUbicaciones() {
+        SectorEntity sectorA = crearSectorPrueba("VIP A");
+        SectorEntity sectorB = crearSectorPrueba("VIP B");
+
+        guardarAsientoPrueba(sectorA, "A", 10);
+        guardarAsientoPrueba(sectorA, "A", 11);
+        guardarAsientoPrueba(sectorA, "B", 10);
+        guardarAsientoPrueba(sectorB, "A", 10);
+
+        assertEquals(3L,
+                asientoRepository.countBySector_Id(sectorA.getId()));
+
+        assertEquals(1L,
+                asientoRepository.countBySector_Id(sectorB.getId()));
+    }
+    @Test
+    void testCreacionConcurrenteNoDuplicaAsientos() throws Exception {
+        SectorEntity sector = crearSectorPrueba("VIP concurrencia");
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CyclicBarrier inicio = new CyclicBarrier(2);
+
+        try {
+            Future<Boolean> primero = executor.submit(
+                    () -> intentarCrearAsiento(sector, "A", inicio));
+
+            Future<Boolean> segundo = executor.submit(
+                    () -> intentarCrearAsiento(sector, " a ", inicio));
+
+            boolean resultadoA = primero.get(20, TimeUnit.SECONDS);
+            boolean resultadoB = segundo.get(20, TimeUnit.SECONDS);
+
+            assertNotEquals(resultadoA, resultadoB,
+                    "Solo una insercion debe prosperar");
+
+            assertEquals(1L,
+                    asientoRepository.countBySector_Id(sector.getId()));
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+    private SectorEntity crearSectorPrueba(String nombre) {
+        SectorEntity sector = new SectorEntity();
+        sector.setNombre(nombre);
+        sector.setTipo("NUMERADO");
+
+        return sectorRepository.saveAndFlush(sector);
+    }
+
+    private AsientoEntity guardarAsientoPrueba(
+            SectorEntity sector, String fila, int columna) {
+
+        AsientoEntity asiento = new AsientoEntity();
+        asiento.setSector(sector);
+        asiento.setFila(fila);
+        asiento.setColumna(columna);
+        asiento.setEstado("DISPONIBLE");
+
+        return asientoRepository.saveAndFlush(asiento);
+    }
+
+    private boolean intentarCrearAsiento(
+            SectorEntity sector, String fila,
+            CyclicBarrier inicio) throws Exception {
+
+        inicio.await(10, TimeUnit.SECONDS);
+
+        try {
+            guardarAsientoPrueba(sector, fila, 10);
+            return true;
+        } catch (DataIntegrityViolationException e) {
+            java.sql.SQLException causa = assertInstanceOf(
+                    java.sql.SQLException.class,
+                    e.getMostSpecificCause());
+
+            assertEquals("23505", causa.getSQLState());
+
+            return false;
+        }
     }
 
     @Autowired
