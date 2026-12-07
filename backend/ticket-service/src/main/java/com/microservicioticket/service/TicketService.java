@@ -15,6 +15,9 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 
+import com.microservicioticket.Repository.CompraRepository;
+import com.microservicioticket.entity.CompraEntity;
+
 @Service
 public class TicketService {
     private static final String URL_LUGAR = System.getenv().getOrDefault("TICKETYA_LUGAR_URL", "http://localhost:8083");
@@ -27,7 +30,8 @@ public class TicketService {
     private RestTemplate restTemplate;
     @Autowired
     private PagoMockService pagoMockService;
-
+    @Autowired
+    private CompraRepository compraRepository;
 
     /**
      * Emitir un ticket con una reserva valida
@@ -310,6 +314,18 @@ public class TicketService {
             throw new IllegalStateException("La entrada no esta habilitada por su estado de devolucion");
         }
 
+        // Los tickets historicos no tienen una compra asociada
+        if (ticket.getIdCompra() != null) {
+            CompraEntity compra = compraRepository.findById(ticket.getIdCompra())
+                    .orElseThrow(() -> new IllegalStateException(
+                            "La compra asociada al ticket no existe"));
+
+            if (!"CONFIRMADA".equals(compra.getEstado())) {
+                throw new IllegalStateException(
+                        "La compra asociada al ticket no esta confirmada");
+            }
+        }
+
         // consultar que el evento siga habilitado
         Map<?, ?> evento = restTemplate.getForObject(
                 URL_EVENTO + "/evento/" + idEvento, Map.class);
@@ -324,5 +340,4 @@ public class TicketService {
         ticket.setUsado(true);
         return ticketRepository.saveAndFlush(ticket);
     }
-
 }
