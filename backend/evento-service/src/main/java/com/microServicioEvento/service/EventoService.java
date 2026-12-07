@@ -300,7 +300,7 @@ public class EventoService {
      */
     @Cacheable(
             cacheNames = "busqueda-eventos",
-            key = "@eventoCacheVersion.actual() + ':' + (#p0 == null ? 'sin-filtros' : #p0.toString())"
+            key = "'decimal-v1:' + @eventoCacheVersion.actual() + ':' + (#p0 == null ? 'sin-filtros' : #p0.toString())"
     )
     public List<EventoBusquedaDTO> buscarEventos(BusquedaEventoFiltro filtro) {
         return eventoBusquedaService.buscarEventos(filtro);

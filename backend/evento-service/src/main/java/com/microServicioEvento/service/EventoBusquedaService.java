@@ -11,9 +11,13 @@ import com.microServicioEvento.repository.ParticipanteRepository;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.*;
@@ -135,14 +139,14 @@ public class EventoBusquedaService {
         if (eventos.isEmpty()) return List.of();
 
         List<String> idsEventos = eventos.stream().map(EventoEntity::getId).toList();
-        Map<String, Double> precios = obtenerPreciosMinimos(idsEventos);
+        Map<String, BigDecimal> precios = obtenerPreciosMinimos(idsEventos);
         Comparator<EventoEntity> porFecha = Comparator
                 .comparing(EventoEntity::getFechaHora, Comparator.nullsLast(String::compareTo))
                 .thenComparing(EventoEntity::getId);
 
         if ("precio".equals(orden)) {
             eventos.sort(Comparator.comparing((EventoEntity e) -> precios.get(e.getId()),
-                    Comparator.nullsLast(Double::compareTo)).thenComparing(porFecha));
+                    Comparator.nullsLast(BigDecimal::compareTo)).thenComparing(porFecha));
         } else if ("relevancia".equals(orden) && texto != null) {
             final String busqueda = texto;
             Map<String, List<String>> nombres = nombresParticipantesPorEvento(idsEventos);
@@ -188,19 +192,15 @@ public class EventoBusquedaService {
                 .map(EventoParticipanteEntity::getIdEvento).distinct().toList();
     }
 
-    private Map<String, Double> obtenerPreciosMinimos(List<String> idsEventos) {
-        Map<?, ?> respuesta = restTemplate.postForObject(
-                URL_LUGAR + "/lugares/interno/eventos/precios-minimos", idsEventos, Map.class);
+    private Map<String, BigDecimal> obtenerPreciosMinimos(List<String> idsEventos) {
+        Map<String, BigDecimal> respuesta = restTemplate.exchange(
+                URL_LUGAR + "/lugares/interno/eventos/precios-minimos",
+                HttpMethod.POST, new HttpEntity<>(idsEventos),
+                new ParameterizedTypeReference<Map<String, BigDecimal>>() { }).getBody();
         if (respuesta == null) {
             throw new IllegalStateException("Lugar no devolvio los precios de los eventos");
         }
-        Map<String, Double> precios = new HashMap<>();
-        for (Map.Entry<?, ?> dato : respuesta.entrySet()) {
-            if (dato.getKey() instanceof String && dato.getValue() instanceof Number) {
-                precios.put((String) dato.getKey(), ((Number) dato.getValue()).doubleValue());
-            }
-        }
-        return precios;
+        return respuesta;
     }
 
     private Map<String, List<String>> nombresParticipantesPorEvento(List<String> idsEventos) {

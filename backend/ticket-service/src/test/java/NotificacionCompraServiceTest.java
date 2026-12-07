@@ -1,3 +1,4 @@
+import java.math.BigDecimal;
 import com.microservicioticket.Repository.CompraRepository;
 import com.microservicioticket.entity.CompraEntity;
 import com.microservicioticket.service.NotificacionCompraService;
@@ -22,7 +23,7 @@ class NotificacionCompraServiceTest {
     private CompraEntity compra() {
         CompraEntity c = new CompraEntity(); c.setId(15L);
         c.setIdCliente("cliente-1"); c.setIdEvento("evento-1");
-        c.setTotal(12000.0); c.setEstado("CONFIRMADA"); return c;
+        c.setTotal(new BigDecimal("12000.00")); c.setEstado("CONFIRMADA"); return c;
     }
     @Test void marcarSoloCuandoClienteConfirmo() {
         ReflectionTestUtils.setField(service, "clienteUrl", "http://localhost:8081");

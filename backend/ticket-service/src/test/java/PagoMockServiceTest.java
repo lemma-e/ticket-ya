@@ -1,3 +1,4 @@
+import java.math.BigDecimal;
 import com.microservicioticket.service.PagoMockService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,47 +20,56 @@ public class PagoMockServiceTest {
 
     @Test
     public void testPago_Aprobado() {
-        assertTrue(pagoMockService.procesarPago("cliente1", 15000.0));
+        assertTrue(pagoMockService.procesarPago("cliente1", new BigDecimal("15000.00")));
     }
 
     @Test
     public void testPago_Rechazado() {
         ReflectionTestUtils.setField(pagoMockService, "pagoAprobado", false);
-        assertFalse(pagoMockService.procesarPago("cliente1", 15000.0));
+        assertFalse(pagoMockService.procesarPago("cliente1", new BigDecimal("15000.00")));
     }
 
     @Test
     public void testPago_DatosInvalidos() {
         assertThrows(RuntimeException.class,
-                () -> pagoMockService.procesarPago(null, 15000.0));
+                () -> pagoMockService.procesarPago(null, new BigDecimal("15000.00")));
         assertThrows(RuntimeException.class,
-                () -> pagoMockService.procesarPago(" ", 15000.0));
+                () -> pagoMockService.procesarPago(" ", new BigDecimal("15000.00")));
         assertThrows(RuntimeException.class,
                 () -> pagoMockService.procesarPago("cliente1", null));
         assertThrows(RuntimeException.class,
-                () -> pagoMockService.procesarPago("cliente1", 0.0));
+                () -> pagoMockService.procesarPago("cliente1", new BigDecimal("0.00")));
         assertThrows(RuntimeException.class,
-                () -> pagoMockService.procesarPago("cliente1", -1.0));
+                () -> pagoMockService.procesarPago("cliente1", new BigDecimal("-1.00")));
     }
 
     @Test
     public void testReintegro_Aprobado() {
-        assertTrue(pagoMockService.solicitarReintegro(10L, 15000.0));
+        assertTrue(pagoMockService.solicitarReintegro(10L, new BigDecimal("15000.00")));
     }
 
     @Test
     public void testReintegro_Rechazado() {
         ReflectionTestUtils.setField(pagoMockService, "reintegroAprobado", false);
-        assertFalse(pagoMockService.solicitarReintegro(10L, 15000.0));
+        assertFalse(pagoMockService.solicitarReintegro(10L, new BigDecimal("15000.00")));
     }
 
     @Test
     public void testReintegro_DatosInvalidos() {
         assertThrows(RuntimeException.class,
-                () -> pagoMockService.solicitarReintegro(null, 15000.0));
+                () -> pagoMockService.solicitarReintegro(null, new BigDecimal("15000.00")));
         assertThrows(RuntimeException.class,
                 () -> pagoMockService.solicitarReintegro(10L, null));
         assertThrows(RuntimeException.class,
-                () -> pagoMockService.solicitarReintegro(10L, -1.0));
+                () -> pagoMockService.solicitarReintegro(10L, new BigDecimal("-1.00")));
     }
+    @Test
+    void rechazaFraccionesDeCentavoEnPagosYReintegros() {
+        assertThrows(RuntimeException.class, () ->
+                pagoMockService.procesarPago("cliente1", new BigDecimal("1.005")));
+        assertThrows(RuntimeException.class, () ->
+                pagoMockService.solicitarReintegro(10L, new BigDecimal("1.005")));
+        assertTrue(pagoMockService.solicitarReintegro(10L, new BigDecimal("0.00")));
+    }
+
 }

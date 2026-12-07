@@ -5,6 +5,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import java.math.BigDecimal;
 import lombok.NoArgsConstructor;
 import jakarta.persistence.*;
 
@@ -36,7 +37,8 @@ public class TicketEntity {
     @Column(name = "id_reserva_general")
     private Long idReservaGeneral;
 
-    private Double precio;
+    @Column(precision = 19, scale = 2)
+    private BigDecimal precio;
     private String qrCode;    // Guardaremos aquí la cadena del QR
     private boolean usado = false; // Para el control de acceso (Entrega 2)
     private String estadoDevolucion = "SIN_SOLICITUD";

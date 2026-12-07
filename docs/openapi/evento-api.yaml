@@ -959,7 +959,8 @@ components:
         demanda: *id006
         precioDesde:
           type: number
-          format: double
+          multipleOf: 0.01
+          nullable: true
       example:
         id: evento-01
         nombre: Festival de verano

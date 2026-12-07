@@ -1,3 +1,5 @@
+import com.microservicioticket.dto.PrecioSectorResponse;
+import java.math.BigDecimal;
 import com.microservicioticket.Repository.CompraRepository;
 import com.microservicioticket.Repository.TicketRepository;
 import com.microservicioticket.dto.CompraRequest;
@@ -68,9 +70,9 @@ class CompraReglasTest {
         bloqueoCliente();
         when(compraRepository.findByClaveIdempotencia(anyString())).thenReturn(Optional.empty());
         when(restTemplate.getForObject(contains("8082"),eq(Map.class))).thenReturn(Map.of("estado","PUBLICADO"));
-        when(restTemplate.getForObject(contains("/precio"),eq(Map.class))).thenReturn(Map.of("precio",15000.0));
+        when(restTemplate.getForObject(contains("/precio"),eq(PrecioSectorResponse.class))).thenReturn(new PrecioSectorResponse(new BigDecimal("15000.00")));
         // El mock no devuelve una respuesta de validacion pero no produce error.
-        when(pagoMockService.procesarPago("cliente-1",15000.0)).thenReturn(false);
+        when(pagoMockService.procesarPago("cliente-1",new BigDecimal("15000.00"))).thenReturn(false);
         assertThrows(IllegalStateException.class, () -> service.comprar(compra()));
         verify(restTemplate).exchange(contains("/lugares/reservas/1"),eq(HttpMethod.DELETE),isNull(),eq(String.class));
         verify(compraRepository,never()).saveAndFlush(any());
@@ -91,7 +93,7 @@ class CompraReglasTest {
         bloqueoCliente();
         CompraEntity c=new CompraEntity();
         c.setId(33L);c.setIdEvento("evento-1");c.setIdCliente("cliente-1");
-        c.setEstado("CONFIRMADA");c.setMedioPago("TARJETA");c.setTotal(15000.0);
+        c.setEstado("CONFIRMADA");c.setMedioPago("TARJETA");c.setTotal(new BigDecimal("15000.00"));
         when(compraRepository.findById(33L)).thenReturn(Optional.of(c));
         TicketEntity t=new TicketEntity();t.setId(100L);t.setQrCode("QR-original");
         when(ticketRepository.findByIdCompra(33L)).thenReturn(List.of(t));
@@ -108,7 +110,7 @@ class CompraReglasTest {
         CompraEntity c=new CompraEntity();
         c.setId(33L);c.setIdEvento("evento-1");c.setIdCliente("cliente-1");
         c.setEstado("PENDIENTE_CONFIRMACION");c.setCantidadEntradas(1);
-        c.setMedioPago("TARJETA");c.setTotal(15000.0);
+        c.setMedioPago("TARJETA");c.setTotal(new BigDecimal("15000.00"));
         when(compraRepository.findById(33L)).thenReturn(Optional.of(c));
         TicketEntity t=new TicketEntity();t.setId(100L);t.setIdAsiento(1L);t.setQrCode("QR-original");
         when(ticketRepository.findByIdCompra(33L)).thenReturn(List.of(t));

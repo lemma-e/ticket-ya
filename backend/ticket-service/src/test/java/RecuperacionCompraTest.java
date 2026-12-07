@@ -1,3 +1,5 @@
+import com.microservicioticket.dto.PrecioSectorResponse;
+import java.math.BigDecimal;
 import com.microservicioticket.Repository.CompraRepository;
 import com.microservicioticket.Repository.TicketRepository;
 import com.microservicioticket.dto.CompraGeneralRequest;
@@ -62,7 +64,7 @@ class RecuperacionCompraTest {
         compra.setIdSector(5L);
         compra.setIdReservaGeneral(10L);
         compra.setCantidadEntradas(1);
-        compra.setTotal(10000.0);
+        compra.setTotal(new BigDecimal("10000.00"));
         compra.setMedioPago("TARJETA");
         when(compraRepository.findById(33L)).thenReturn(Optional.of(compra));
 
@@ -101,9 +103,9 @@ class RecuperacionCompraTest {
         when(compraRepository.findByClaveIdempotencia(anyString())).thenReturn(Optional.empty());
         when(restTemplate.getForObject(contains("/evento/"), eq(Map.class)))
                 .thenReturn(Map.of("estado", "PUBLICADO", "demanda", "BAJA"));
-        when(restTemplate.getForObject(contains("/precio"), eq(Map.class)))
-                .thenReturn(Map.of("precio", 10000.0));
-        when(pagoMockService.procesarPago("cliente-1", 10000.0)).thenReturn(false);
+        when(restTemplate.getForObject(contains("/precio"), eq(PrecioSectorResponse.class)))
+                .thenReturn(new PrecioSectorResponse(new BigDecimal("10000.00")));
+        when(pagoMockService.procesarPago("cliente-1", new BigDecimal("10000.00"))).thenReturn(false);
 
         assertThrows(IllegalStateException.class, () -> compraService.comprarGeneral(request));
         verify(restTemplate).exchange(contains("/generales/reservas/10"),

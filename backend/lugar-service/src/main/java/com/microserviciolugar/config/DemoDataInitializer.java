@@ -6,6 +6,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+
 /** Datos de lugares, sectores y asientos para la demo. */
 @Component
 @ConditionalOnProperty(name = "ticketya.demo.seed", havingValue = "true")
@@ -47,23 +49,23 @@ public class DemoDataInitializer implements ApplicationRunner {
     }
 
     private void crearSectores() {
-        sector(2001L, 1001L, "evento-rata-blanca", "Platea Baja", "NUMERADO", 30, 45000.0, 0, 0);
-        sector(2002L, 1001L, "evento-rata-blanca", "Platea Alta", "NUMERADO", 20, 35000.0, 0, 0);
-        sector(2003L, 1001L, "evento-rata-blanca", "Preferencial", "NUMERADO", 20, 60000.0, 0, 0);
+        sector(2001L, 1001L, "evento-rata-blanca", "Platea Baja", "NUMERADO", 30, 45000L, 0, 0);
+        sector(2002L, 1001L, "evento-rata-blanca", "Platea Alta", "NUMERADO", 20, 35000L, 0, 0);
+        sector(2003L, 1001L, "evento-rata-blanca", "Preferencial", "NUMERADO", 20, 60000L, 0, 0);
 
-        sector(2101L, 1002L, "evento-chacinar", "General", "NO_NUMERADO", 500, 10000.0, 0, 0);
-        sector(2102L, 1002L, "evento-chacinar", "Preferencial", "NO_NUMERADO", 100, 18000.0, 0, 0);
+        sector(2101L, 1002L, "evento-chacinar", "General", "NO_NUMERADO", 500, 10000L, 0, 0);
+        sector(2102L, 1002L, "evento-chacinar", "Preferencial", "NO_NUMERADO", 100, 18000L, 0, 0);
 
-        sector(2201L, 1003L, "evento-santamarina-mitre", "Popular Local", "NO_NUMERADO", 1000, 18000.0, 0, 1);
-        sector(2202L, 1003L, "evento-santamarina-mitre", "Popular Visitante", "NO_NUMERADO", 500, 18000.0, 0, 0);
-        sector(2203L, 1003L, "evento-santamarina-mitre", "Platea", "NO_NUMERADO", 300, 30000.0, 0, 0);
+        sector(2201L, 1003L, "evento-santamarina-mitre", "Popular Local", "NO_NUMERADO", 1000, 18000L, 0, 1);
+        sector(2202L, 1003L, "evento-santamarina-mitre", "Popular Visitante", "NO_NUMERADO", 500, 18000L, 0, 0);
+        sector(2203L, 1003L, "evento-santamarina-mitre", "Platea", "NO_NUMERADO", 300, 30000L, 0, 0);
 
-        sector(2301L, 1004L, "evento-festival-sierra", "General", "NO_NUMERADO", 800, 12000.0, 0, 0);
-        sector(2302L, 1004L, "evento-festival-sierra", "Preferencial", "NO_NUMERADO", 150, 20000.0, 0, 0);
+        sector(2301L, 1004L, "evento-festival-sierra", "General", "NO_NUMERADO", 800, 12000L, 0, 0);
+        sector(2302L, 1004L, "evento-festival-sierra", "Preferencial", "NO_NUMERADO", 150, 20000L, 0, 0);
     }
 
     private void sector(long id, long idLugar, String idEvento, String nombre,
-                        String tipo, int cupos, double precio,
+                        String tipo, int cupos, long precio,
                         int reservados, int vendidos) {
         jdbc.update("""
                 INSERT INTO sector
@@ -78,7 +80,7 @@ public class DemoDataInitializer implements ApplicationRunner {
                   precio = EXCLUDED.precio,
                   cupos_reservados = EXCLUDED.cupos_reservados,
                   cupos_vendidos = EXCLUDED.cupos_vendidos
-                """, id, idLugar, idEvento, nombre, tipo, cupos, precio, reservados, vendidos);
+                """, id, idLugar, idEvento, nombre, tipo, cupos, BigDecimal.valueOf(precio).setScale(2), reservados, vendidos);
     }
 
     private void crearAsientosRataBlanca() {

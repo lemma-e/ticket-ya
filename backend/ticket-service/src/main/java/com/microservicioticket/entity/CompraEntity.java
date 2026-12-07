@@ -2,6 +2,7 @@ package com.microservicioticket.entity;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import java.math.BigDecimal;
 import java.time.Instant;
 
 /**
@@ -30,7 +31,8 @@ public class CompraEntity {
     @Column(name = "id_reserva_general")
     private Long idReservaGeneral;
     private Integer cantidadEntradas;
-    private Double total;
+    @Column(precision = 19, scale = 2)
+    private BigDecimal total;
     private String medioPago;
     private String estado;
     private Instant fechaCompra;

@@ -1,3 +1,8 @@
+import java.math.BigDecimal;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
 import com.microServicioEvento.dto.BusquedaEventoFiltro;
 import com.microServicioEvento.dto.EventoBusquedaDTO;
 import com.microServicioEvento.entity.EventoEntity;
@@ -89,11 +94,11 @@ class EventoConsultasTest {
                 .thenReturn(List.of(
                         evento("e1"), evento("e2"), evento("e3")));
 
-        when(restTemplate.postForObject(
-                anyString(),
-                eq(List.of("e1", "e2", "e3")),
-                eq(Map.class)))
-                .thenReturn(Map.of("e1", 20, "e2", 10));
+        when(restTemplate.exchange(anyString(),
+                eq(HttpMethod.POST), eq(new HttpEntity<>(List.of("e1", "e2", "e3"))),
+                eq(new ParameterizedTypeReference<Map<String, BigDecimal>>() { })))
+                .thenReturn(ResponseEntity.ok(Map.of(
+                        "e1", new BigDecimal("20.00"), "e2", new BigDecimal("10.00"))));
 
         List<EventoBusquedaDTO> resultado =
                 eventoService.buscarEventos(filtro);
@@ -103,7 +108,7 @@ class EventoConsultasTest {
                         .map(EventoBusquedaDTO::getId)
                         .toList());
 
-        assertEquals(Double.valueOf(10),
+        assertEquals(new BigDecimal("10.00"),
                 resultado.get(0).getPrecioDesde());
 
         assertNull(resultado.get(2).getPrecioDesde());

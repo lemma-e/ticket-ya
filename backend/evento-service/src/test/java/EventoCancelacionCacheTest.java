@@ -1,3 +1,7 @@
+import java.math.BigDecimal;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
 import com.microServicioEvento.dto.BusquedaEventoFiltro;
 import com.microServicioEvento.entity.EventoEntity;
 import com.microServicioEvento.repository.CambioAvisoRepository;
@@ -64,8 +68,10 @@ class EventoCancelacionCacheTest {
         });
         when(repository.findByEstadoIn(ESTADOS)).thenAnswer(inv -> publicados());
         when(repository.findAll(any(Specification.class))).thenAnswer(inv -> publicados());
-        when(restTemplate.postForObject(endsWith(PRECIOS), eq(List.of(ID)), eq(Map.class)))
-                .thenReturn(Map.of(ID, 100.0));
+        when(restTemplate.exchange(endsWith(PRECIOS), eq(HttpMethod.POST),
+                eq(new HttpEntity<>(List.of(ID))),
+                eq(new ParameterizedTypeReference<Map<String, BigDecimal>>() { })))
+                .thenReturn(ResponseEntity.ok(Map.of(ID, new BigDecimal("100.00"))));
     }
 
     // Cada consulta recibe una copia independiente, como una lectura de PostgreSQL.

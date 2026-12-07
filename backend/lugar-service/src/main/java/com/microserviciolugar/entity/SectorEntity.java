@@ -2,6 +2,7 @@ package com.microserviciolugar.entity;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import java.math.BigDecimal;
 
 @Data
 @Entity
@@ -17,7 +18,8 @@ public class SectorEntity {
 
     private String nombre;
     private Integer cupos;
-    private Double precio;
+    @Column(precision = 19, scale = 2)
+    private BigDecimal precio;
 
     // NUMERADO: cada asiento tiene su propia reserva
     // NO_NUMERADO: se administra el stock del sector

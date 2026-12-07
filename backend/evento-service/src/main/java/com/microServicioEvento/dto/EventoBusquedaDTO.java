@@ -2,11 +2,12 @@ package com.microServicioEvento.dto;
 
 import com.microServicioEvento.entity.EventoEntity;
 import lombok.Data;
+import java.math.BigDecimal;
 
 /** Respuesta publica: datos del evento mas precio minimo de sus sectores. */
 @Data
 public class EventoBusquedaDTO implements java.io.Serializable {
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
     private String id;
     private String nombre;
     private String descripcion;
@@ -16,9 +17,9 @@ public class EventoBusquedaDTO implements java.io.Serializable {
     private Long idLugar;
     private String estado;
     private String demanda;
-    private Double precioDesde;
+    private BigDecimal precioDesde;
 
-    public EventoBusquedaDTO(EventoEntity evento, Double precioDesde) {
+    public EventoBusquedaDTO(EventoEntity evento, BigDecimal precioDesde) {
         this.id = evento.getId();
         this.nombre = evento.getNombre();
         this.descripcion = evento.getDescripcion();

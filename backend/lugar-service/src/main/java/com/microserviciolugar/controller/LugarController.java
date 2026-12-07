@@ -17,6 +17,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -69,7 +70,7 @@ public class LugarController {
 
     /** Precio mas bajo por evento para ordenar resultados de busqueda. */
     @PostMapping("/interno/eventos/precios-minimos")
-    public ResponseEntity<Map<String, Double>> preciosMinimosPorEvento(@RequestBody List<String> idsEventos) {
+    public ResponseEntity<Map<String, BigDecimal>> preciosMinimosPorEvento(@RequestBody List<String> idsEventos) {
         return ResponseEntity.ok(lugarService.preciosMinimosPorEvento(idsEventos));
     }
 
@@ -93,7 +94,7 @@ public class LugarController {
     public ResponseEntity<?> obtenerPrecioSector(
             @PathVariable Long idSector, @RequestParam String idEvento) {
         try {
-            Double precio = lugarService.obtenerPrecioSector(idSector, idEvento);
+            BigDecimal precio = lugarService.obtenerPrecioSector(idSector, idEvento);
             return ResponseEntity.ok(Map.of(
                     "idSector", idSector,
                     "idEvento", idEvento,

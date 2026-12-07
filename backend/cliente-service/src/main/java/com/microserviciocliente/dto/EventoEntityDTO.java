@@ -2,6 +2,8 @@ package com.microserviciocliente.dto;
 
 import lombok.Data;
 
+import java.math.BigDecimal;
+
 @Data
 public class EventoEntityDTO {
     private String id;
@@ -13,5 +15,5 @@ public class EventoEntityDTO {
     private Long idLugar;
     private String estado;
     private String demanda;
-    private Double precioDesde;
+    private BigDecimal precioDesde;
 }

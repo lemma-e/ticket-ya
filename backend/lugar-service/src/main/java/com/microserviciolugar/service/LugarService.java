@@ -17,6 +17,8 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.time.Instant;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import com.microserviciolugar.entity.LiberacionAsientoEntity;
 import com.microserviciolugar.repository.LiberacionAsientoRepository;
 import com.microserviciolugar.exception.ReservaAsientoException;
@@ -189,7 +191,7 @@ public class LugarService {
      * Obtener el precio oficial para un sector de un evento
      * No confiar en el precio que informa el cliente
      */
-    public Double obtenerPrecioSector(Long idSector, String idEvento) {
+    public BigDecimal obtenerPrecioSector(Long idSector, String idEvento) {
         if (idSector == null || idEvento == null || idEvento.isBlank()) {
             throw new IllegalArgumentException("Sector o evento no valido");
         }
@@ -198,7 +200,7 @@ public class LugarService {
         if (!idEvento.equals(sector.getIdEvento())) {
             throw new IllegalArgumentException("El sector no corresponde al evento");
         }
-        if (sector.getPrecio() == null || sector.getPrecio() <= 0) {
+        if (sector.getPrecio() == null || sector.getPrecio().signum() <= 0) {
             throw new IllegalStateException("El sector no tiene un precio valido");
         }
         return sector.getPrecio();
@@ -268,13 +270,13 @@ public class LugarService {
 
     /** Precios minimos reales de cada evento, sin solicitar un endpoint por cada uno. */
     @Transactional(readOnly = true)
-    public Map<String, Double> preciosMinimosPorEvento(List<String> idsEventos) {
-        Map<String, Double> precios = new java.util.HashMap<>();
+    public Map<String, BigDecimal> preciosMinimosPorEvento(List<String> idsEventos) {
+        Map<String, BigDecimal> precios = new java.util.HashMap<>();
         if (idsEventos == null || idsEventos.isEmpty()) {
             return precios;
         }
         for (Object[] fila : sectorRepository.findPreciosMinimosPorEvento(idsEventos)) {
-            precios.put((String) fila[0], ((Number) fila[1]).doubleValue());
+            precios.put((String) fila[0], (BigDecimal) fila[1]);
         }
         return precios;
     }
@@ -300,14 +302,28 @@ public class LugarService {
         }
         if ("NO_NUMERADO".equals(sector.getTipo())) {
             if (sector.getCupos() == null || sector.getCupos() <= 0 ||
-                    sector.getPrecio() == null || sector.getPrecio() <= 0 ||
+                    sector.getPrecio() == null || sector.getPrecio().signum() <= 0 ||
                     sector.getIdEvento() == null || sector.getIdEvento().isBlank()) {
                 throw new IllegalArgumentException("El sector general requiere cupos, precio y evento");
             }
             sector.setCuposReservados(0);
             sector.setCuposVendidos(0);
         }
+        // Se permite precio nulo o cero en un sector numerado aun sin configurar.
+        // Toda cifra asignada debe caber sin redondeo en NUMERIC(19,2).
+        if (sector.getPrecio() != null) {
+            sector.setPrecio(normalizarPrecio(sector.getPrecio()));
+        }
         return sectorRepository.save(sector);
+    }
+
+    private BigDecimal normalizarPrecio(BigDecimal precio) {
+        if (precio.signum() < 0 ||
+                precio.compareTo(new BigDecimal("100000000000000000")) >= 0 ||
+                precio.stripTrailingZeros().scale() > 2) {
+            throw new IllegalArgumentException("Precio del sector no valido");
+        }
+        return precio.setScale(2, RoundingMode.UNNECESSARY);
     }
 
     /**
@@ -489,7 +505,7 @@ public class LugarService {
             if (sector.getLugar() == null || !idLugar.equals(sector.getLugar().getId())) {
                 errores.add("El sector " + sector.getId() + " no pertenece al lugar del evento");
             }
-            if (sector.getPrecio() == null || !Double.isFinite(sector.getPrecio()) || sector.getPrecio() <= 0) {
+            if (sector.getPrecio() == null || sector.getPrecio().signum() <= 0) {
                 errores.add("El sector " + sector.getId() + " no tiene un precio valido");
             }
             // Los sectores creados antes de agregar la columna tipo eran numerados

@@ -108,12 +108,11 @@ public class ReporteService {
             if (sector == null) {
                 throw new IllegalStateException("Ticket sin sector del evento: " + ticket.getId());
             }
-            if (ticket.getPrecio() == null || !Double.isFinite(ticket.getPrecio())
-                    || ticket.getPrecio() < 0) {
+            if (ticket.getPrecio() == null || ticket.getPrecio().signum() < 0) {
                 throw new IllegalStateException("Ticket con precio no valido: " + ticket.getId());
             }
 
-            BigDecimal precio = BigDecimal.valueOf(ticket.getPrecio());
+            BigDecimal precio = ticket.getPrecio();
             sector.setEntradasVendidas(sector.getEntradasVendidas() + 1);
             sector.setRecaudacionBruta(sector.getRecaudacionBruta().add(precio));
 
