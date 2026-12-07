@@ -42,6 +42,8 @@ public class EventoService {
     private RestTemplate restTemplate;
     @Autowired
     private EventoBusquedaService eventoBusquedaService;
+    @Autowired
+    private EventoCacheVersion eventoCacheVersion;
 
     /**
      * Crear un evento siempre en BORRADOR
@@ -169,10 +171,6 @@ public class EventoService {
      * Primero guardar CANCELADO para impedir nuevas compras
      * Si Ticket no responde, el evento queda cancelado y se puede reintentar
      */
-    @Caching(evict = {
-            @CacheEvict(cacheNames = "catalogo-eventos", allEntries = true, beforeInvocation = true),
-            @CacheEvict(cacheNames = "busqueda-eventos", allEntries = true, beforeInvocation = true)
-    })
     public EventoEntity cancelarEvento(String id, String idAdministrador) {
         verificarAdministrador(idAdministrador);
         EventoEntity evento = buscarObligatorio(id);
@@ -186,6 +184,9 @@ public class EventoService {
             evento.setEstado("CANCELADO");
             evento = eventoRepository.save(evento);
         }
+        // save termina su transaccion antes de cambiar la version de cache.
+        // Incluso si fallan los reintegros el catalogo debe dejar de mostrar el evento.
+        invalidarCacheCancelacion(id);
         // 2) Procesar pendientes & Repetir esta llamada no duplica reintegros
         procesarReintegrosCancelacion(id, idAdministrador);
         return evento;
@@ -199,8 +200,18 @@ public class EventoService {
         verificarAdministrador(idAdministrador);
         EventoEntity evento = buscarObligatorio(id);
         exigirEstado(evento, "CANCELADO");
+        invalidarCacheCancelacion(id);
         bloquearVentasAntesDeCancelar(id);
         return procesarReintegrosCancelacion(id, idAdministrador);
+    }
+
+    private void invalidarCacheCancelacion(String id) {
+        try {
+            eventoCacheVersion.avanzar();
+        } catch (org.springframework.dao.DataAccessException ex) {
+            throw new IllegalStateException("Evento CANCELADO, pero no se pudo actualizar la cache. "
+                    + "Usar /evento/" + id + "/reintentar-cancelacion", ex);
+        }
     }
 
     private void bloquearVentasAntesDeCancelar(String id) {
@@ -289,7 +300,7 @@ public class EventoService {
      */
     @Cacheable(
             cacheNames = "busqueda-eventos",
-            key = "#p0 == null ? 'sin-filtros' : #p0.toString()"
+            key = "@eventoCacheVersion.actual() + ':' + (#p0 == null ? 'sin-filtros' : #p0.toString())"
     )
     public List<EventoBusquedaDTO> buscarEventos(BusquedaEventoFiltro filtro) {
         return eventoBusquedaService.buscarEventos(filtro);
@@ -457,7 +468,7 @@ public class EventoService {
         }
     }
 
-    @Cacheable(cacheNames = "catalogo-eventos")
+    @Cacheable(cacheNames = "catalogo-eventos", key = "@eventoCacheVersion.actual()")
     public List<EventoEntity> buscarEventosPublicados() {
         return eventoRepository.findByEstadoIn(
                 List.of("PUBLICADO", "AGOTADO"));

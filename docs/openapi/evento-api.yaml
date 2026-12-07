@@ -157,6 +157,45 @@ paths:
       x-roles:
       - ORGANIZADOR
       description: Solo el organizador dueño puede modificar el borrador
+  /evento/{id}/modificar-publicado:
+    patch:
+      tags:
+      - Evento
+      summary: Modificar los datos de un evento publicado
+      description: >
+        Solo se permite en estado PUBLICADO. Actualiza nombre, descripcion y fechaHora;
+        no cambia lugar, precios ni asientos. Si hay cambios registra un aviso para
+        compradores. El organizador autenticado debe ser el propietario;
+        un administrador tambien puede operar indicando el ID del propietario.
+      parameters: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModificarEventoPublicadoRequest'
+      responses:
+        '200':
+          description: Evento actualizado o sin cambios si los datos coinciden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evento'
+        '400':
+          description: Campos obligatorios ausentes, vacios o fechaHora invalida
+        '401':
+          description: JWT faltante o invalido
+        '403':
+          description: Sin permisos o ID del organizador incorrecto
+        '404':
+          description: Evento no encontrado
+        '409':
+          description: El evento no esta en estado PUBLICADO
+      security:
+      - bearerAuth: []
+      x-roles:
+      - ORGANIZADOR
+      - ADMINISTRADOR
   /evento/{id}/estado:
     put:
       tags:
@@ -865,6 +904,29 @@ components:
         idLugar: 1
         estado: BORRADOR
         demanda: NORMAL
+    ModificarEventoPublicadoRequest:
+      type: object
+      required:
+      - nombre
+      - descripcion
+      - fechaHora
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          description: Nombre no vacio ni compuesto solo por espacios
+        descripcion:
+          type: string
+          minLength: 1
+          description: Descripcion no vacia ni compuesta solo por espacios
+        fechaHora:
+          type: string
+          description: Fecha y hora local ISO 8601 (yyyy-MM-ddTHH:mm:ss), sin zona horaria
+          example: '2026-12-15T21:00:00'
+      example:
+        nombre: Festival de verano actualizado
+        descripcion: Nueva descripcion del festival
+        fechaHora: '2026-12-15T21:00:00'
     Participante:
       type: object
       properties:
