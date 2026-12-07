@@ -31,4 +31,15 @@ public interface AsientoRepository extends JpaRepository<AsientoEntity, Long> {
     long contarMismaUbicacion(@Param("idSector") Long idSector,
                              @Param("fila") String fila,
                              @Param("columna") Integer columna);
+
+    interface CapacidadSector {
+        Long getIdSector();
+        Long getCapacidad();
+    }
+
+    @Query("SELECT a.sector.id AS idSector, COUNT(a) AS capacidad " +
+            "FROM AsientoEntity a WHERE a.sector.id IN :idsSectores " +
+            "GROUP BY a.sector.id")
+    List<CapacidadSector> contarAsientosPorSector(
+            @Param("idsSectores") List<Long> idsSectores);
 }

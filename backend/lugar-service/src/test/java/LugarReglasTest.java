@@ -3,6 +3,9 @@ import com.microserviciolugar.entity.SectorEntity;
 import com.microserviciolugar.repository.AsientoRepository;
 import com.microserviciolugar.repository.SectorRepository;
 import com.microserviciolugar.service.LugarService;
+import com.microserviciolugar.exception.ReservaAsientoException;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -44,11 +47,37 @@ class LugarReglasTest {
         verify(valueOperations).set("reserva:asiento:11","cliente-1",10,TimeUnit.MINUTES);
     }
 
-    @Test
-    void noPermitirReservarUnAsientoYaVendido() {
-        when(asientoRepository.findByIdWithLugar(11L)).thenReturn(Optional.of(asiento("VENDIDO")));
-        assertThrows(RuntimeException.class, () -> lugarService.reservarAsiento(11L,"cliente-1"));
+    @ParameterizedTest
+    @CsvSource({
+            "VENDIDO, false, El asiento ya fue vendido",
+            "RESERVADO, true, El asiento ya esta reservado",
+            "RESERVADO, false, Reserva sin vencimiento registrado",
+            "DESCONOCIDO, false, Estado del asiento no valido"
+    })
+    void rechazaAsientosNoDisponibles(
+            String estado, boolean tieneVencimiento, String mensaje) {
+
+        AsientoEntity a = asiento(estado);
+
+        if (tieneVencimiento) {
+            a.setReservaHasta(Instant.now().plusSeconds(600));
+        }
+
+        when(asientoRepository.findByIdWithLugar(11L))
+                .thenReturn(Optional.of(a));
+
+        ReservaAsientoException error = assertThrows(
+                ReservaAsientoException.class,
+                () -> lugarService.reservarAsiento(11L, "cliente-1"));
+
+        assertEquals(ReservaAsientoException.Motivo.CONFLICTO,
+                error.getMotivo());
+
+        assertEquals(mensaje, error.getMessage());
+        assertEquals(estado, a.getEstado());
+
         verify(asientoRepository, never()).save(any());
+        verifyNoInteractions(redisTemplate);
     }
 
     @Test
@@ -125,5 +154,47 @@ class LugarReglasTest {
         assertNull(a.getIdClienteReserva());
         verify(asientoRepository).save(a);
         verify(redisTemplate).delete("reserva:asiento:11");
+    }
+
+    @Test
+    void rechazaAsientoInexistente() {
+        when(asientoRepository.findByIdWithLugar(11L))
+                .thenReturn(Optional.empty());
+
+        ReservaAsientoException error = assertThrows(
+                ReservaAsientoException.class,
+                () -> lugarService.reservarAsiento(11L, "cliente-1"));
+
+        assertEquals(ReservaAsientoException.Motivo.NO_ENCONTRADO,
+                error.getMotivo());
+
+        verify(asientoRepository, never()).save(any());
+        verifyNoInteractions(redisTemplate);
+    }
+
+    @Test
+    void rechazaClienteInvalido() {
+        ReservaAsientoException error = assertThrows(
+                ReservaAsientoException.class,
+                () -> lugarService.reservarAsiento(11L, " "));
+
+        assertEquals(ReservaAsientoException.Motivo.SOLICITUD_INVALIDA,
+                error.getMotivo());
+
+        verifyNoInteractions(asientoRepository, redisTemplate);
+    }
+
+    @Test
+    void validarReservaNoUtilizaBloqueoPesimista() {
+        when(asientoRepository.findById(11L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(RuntimeException.class,
+                () -> lugarService.validarReserva(
+                        11L, "cliente-1", 1L, "evento-1"));
+
+        verify(asientoRepository).findById(11L);
+        verify(asientoRepository, never()).findByIdWithLugar(anyLong());
+        verifyNoInteractions(redisTemplate);
     }
 }

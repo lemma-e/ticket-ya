@@ -9,7 +9,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -36,7 +39,8 @@ class ReporteSectorLugarServiceTest {
 
         when(sectorRepository.findByIdEvento("evento-1")).thenReturn(
                 new java.util.ArrayList<>(List.of(general, numerado)));
-        when(asientoRepository.countBySector_Id(1L)).thenReturn(8L);
+        when(asientoRepository.contarAsientosPorSector(List.of(1L)))
+                .thenReturn(List.of(capacidad(1L, 8L)));
 
         ReporteSectorLugarService service = new ReporteSectorLugarService(
                 sectorRepository, asientoRepository);
@@ -46,8 +50,9 @@ class ReporteSectorLugarServiceTest {
         assertEquals(1L, resultado.get(0).getIdSector());
         assertEquals(8L, resultado.get(0).getCapacidad());
         assertEquals(200L, resultado.get(1).getCapacidad());
-        verify(asientoRepository, times(1)).countBySector_Id(1L);
-        verify(asientoRepository, never()).countBySector_Id(2L);
+        verify(asientoRepository)
+                .contarAsientosPorSector(List.of(1L));
+        verifyNoMoreInteractions(asientoRepository);
     }
 
     @Test
@@ -81,7 +86,8 @@ class ReporteSectorLugarServiceTest {
 
         when(sectorRepository.findByIdEvento("evento-1")).thenReturn(
                 new java.util.ArrayList<>(List.of(general, numerado)));
-        when(asientoRepository.countBySector_Id(10L)).thenReturn(40L);
+        when(asientoRepository.contarAsientosPorSector(List.of(10L)))
+                .thenReturn(List.of(capacidad(10L, 40L)));
 
         ReporteSectorLugarService service = new ReporteSectorLugarService(
                 sectorRepository, asientoRepository);
@@ -94,6 +100,64 @@ class ReporteSectorLugarServiceTest {
         assertEquals(15000.0, resultado.get(0).getPrecio());
         assertEquals(40L, resultado.get(0).getCapacidad());
         assertEquals(300L, resultado.get(1).getCapacidad());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void evitaConteosIndividualesPorSector(boolean publico) {
+        SectorEntity primero = new SectorEntity();
+        primero.setId(1L);
+        primero.setNombre("Platea");
+        primero.setTipo("NUMERADO");
+
+        SectorEntity segundo = new SectorEntity();
+        segundo.setId(2L);
+        segundo.setNombre("VIP");
+        segundo.setTipo("NUMERADO");
+
+        SectorEntity general = new SectorEntity();
+        general.setId(3L);
+        general.setNombre("Campo");
+        general.setTipo("NO_NUMERADO");
+        general.setCupos(200);
+
+        when(sectorRepository.findByIdEvento("evento-1"))
+                .thenReturn(new ArrayList<>(
+                        List.of(general, segundo, primero)));
+
+        ReporteSectorLugarService service =
+                new ReporteSectorLugarService(
+                        sectorRepository, asientoRepository);
+
+        if (publico) {
+            assertEquals(3,
+                    service.obtenerSectoresPublicos("evento-1").size());
+        } else {
+            assertEquals(3,
+                    service.obtenerSectores("evento-1").size());
+        }
+
+        verify(asientoRepository, never())
+                .countBySector_Id(anyLong());
+        verify(asientoRepository)
+                .contarAsientosPorSector(List.of(1L, 2L));
+    }
+
+    private AsientoRepository.CapacidadSector capacidad(
+            Long idSector, Long cantidad) {
+
+        return new AsientoRepository.CapacidadSector() {
+
+            @Override
+            public Long getIdSector() {
+                return idSector;
+            }
+
+            @Override
+            public Long getCapacidad() {
+                return cantidad;
+            }
+        };
     }
 
 }
