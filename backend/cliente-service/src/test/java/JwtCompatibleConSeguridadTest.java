@@ -7,6 +7,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 
+import java.time.Duration;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -27,6 +28,10 @@ class JwtCompatibleConSeguridadTest {
         assertEquals("ticketya", jwt.getClaimAsString("iss"));
         assertEquals("CLIENTE", jwt.getClaimAsString("roles"));
         assertNotNull(jwt.getExpiresAt());
+        assertNotNull(jwt.getIssuedAt());
+        assertEquals("HS256", jwt.getHeaders().get("alg"));
+        assertEquals(Duration.ofHours(1), Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt()));
+        assertInstanceOf(String.class, jwt.getClaims().get("roles"));
 
         JwtGrantedAuthoritiesConverter converter = new JwtGrantedAuthoritiesConverter();
         converter.setAuthoritiesClaimName("roles");

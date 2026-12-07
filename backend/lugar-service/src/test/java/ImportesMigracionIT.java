@@ -40,7 +40,7 @@ class ImportesMigracionIT {
 
     private void migrar(Connection conn) throws Exception {
         ResourceDatabasePopulator migracion = new ResourceDatabasePopulator(
-                new ClassPathResource("db/migrations/004_importes_decimales.sql"));
+                new ClassPathResource("db/migration/V2__importes_decimales.sql"));
         migracion.setSeparator(ScriptUtils.EOF_STATEMENT_SEPARATOR);
         migracion.populate(conn);
     }

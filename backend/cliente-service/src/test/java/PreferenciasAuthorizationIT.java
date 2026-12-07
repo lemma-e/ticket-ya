@@ -3,7 +3,8 @@ import com.microserviciocliente.controller.ClienteController;
 import com.microserviciocliente.entity.PreferenciasEntity;
 import com.microserviciocliente.repository.PreferenciasRepository;
 import com.microserviciocliente.servise.*;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
 import jakarta.servlet.Filter;
@@ -24,7 +25,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -85,20 +86,20 @@ class PreferenciasAuthorizationIT {
     @Autowired
     private JwtService jwtService;
 
-    @MockBean
+    @MockitoBean
     private ClienteService clienteService;
 
-    @MockBean
+    @MockitoBean
     private NotificacionService notificacionService;
 
-    @MockBean
+    @MockitoBean
     private RecomendacionService recomendacionService;
 
-    @MockBean
+    @MockitoBean
     private LoginService loginService;
 
     private MockMvc mvc;
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new JsonMapper();
 
     @BeforeEach
     void preparar() {

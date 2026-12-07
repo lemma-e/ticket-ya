@@ -3,6 +3,7 @@ package com.microservicioticket.Repository;
 import com.microservicioticket.entity.TicketEntity;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -18,6 +19,10 @@ public interface TicketRepository extends JpaRepository<TicketEntity, Long> {
     List<TicketEntity> findByIdClienteOrderByIdDesc(String idCliente);
     List<TicketEntity> findByEstadoDevolucionOrderByIdDesc(String estadoDevolucion);
     List<TicketEntity> findByEstadoDevolucionNotOrderByIdDesc(String estadoDevolucion);
+
+    List<TicketEntity> findByIdClienteOrderByIdDesc(String idCliente, Pageable pageable);
+    List<TicketEntity> findByEstadoDevolucionOrderByIdDesc(String estadoDevolucion, Pageable pageable);
+    List<TicketEntity> findByEstadoDevolucionNotOrderByIdDesc(String estadoDevolucion, Pageable pageable);
 
     // Recuperar todos los tickets de un evento para cancelacion masiva
     List<TicketEntity> findByIdEventoOrderByIdAsc(String idEvento);

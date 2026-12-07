@@ -15,5 +15,7 @@ public class BusquedaEventoFiltro {
     private String q; // Alias opcional de texto
     private Double lat;
     private Double lon;
+    private Integer pagina; // indice desde cero
+    private Integer tamano; // entre 1 y 100
     private String ordenarPor = "fecha"; // fecha, precio, relevancia
 }

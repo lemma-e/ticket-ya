@@ -10,6 +10,7 @@ import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -28,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.*;
                 "spring.datasource.url=jdbc:postgresql://localhost:5436/ticketya_lugares_test",
                 "spring.datasource.username=postgres",
                 "spring.datasource.password=admin",
-                "spring.jpa.hibernate.ddl-auto=create-drop",
+                "spring.jpa.hibernate.ddl-auto=validate",
                 "spring.jpa.show-sql=false",
                 "spring.devtools.restart.enabled=false",
                 "ticketya.reservas.limpieza-ms=3600000"
@@ -65,7 +66,7 @@ public class LugarMultiInstanciaTest {
                             "--spring.datasource.username=postgres",
                             "--spring.datasource.password=admin",
                             "--spring.datasource.driver-class-name=org.postgresql.Driver",
-                            "--spring.jpa.hibernate.ddl-auto=none",
+                            "--spring.jpa.hibernate.ddl-auto=validate",
                             "--spring.jpa.show-sql=false",
                             "--spring.devtools.restart.enabled=false",
                             "--ticketya.reservas.limpieza-ms=3600000"
@@ -114,6 +115,13 @@ public class LugarMultiInstanciaTest {
                     urlB,
                     "Las dos instancias deben compartir la misma PostgreSQL"
             );
+
+            // Las migraciones ya no destruyen el esquema al cerrar el contexto.
+            // El conteo global de esta prueba requiere limpiar SOLO la base descartable.
+            JdbcTemplate jdbc = new JdbcTemplate(dataSourceA);
+            assertEquals("ticketya_lugares_test",
+                    jdbc.queryForObject("SELECT current_database()", String.class));
+            jdbc.execute("TRUNCATE TABLE venta_general, liberacion_asiento, reserva_general, asiento, sector, lugar RESTART IDENTITY");
 
             // Crear un sector con un cupo
             SectorEntity sector = new SectorEntity();

@@ -5,8 +5,8 @@ Plataforma de gestión de eventos, reservas y venta de entradas basada en una ar
 ## Tecnologías
 
 - Java 17
-- Spring Boot
-- Spring Cloud Gateway
+- Spring Boot 4.1.3
+- Spring Cloud Gateway (Spring Cloud 2025.1.5)
 - Angular
 - PostgreSQL
 - MongoDB
@@ -79,3 +79,7 @@ modifican los datos de la aplicación.
 
 Las suites de integración se ejecutan explícitamente y no forman
 parte de la ejecución habitual de `mvn test`
+### Migraciones de bases de datos y paginacion
+
+Los cuatro servicios usan migraciones versionadas antes de validar el esquema con Hibernate.
+Ver [instalacion, adopcion de datos existentes, pruebas y contrato de paginacion](docs/database-schema-pagination.md).

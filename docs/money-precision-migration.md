@@ -12,10 +12,11 @@
 
 ## Esquema existente
 
-Los scripts en los recursos de Ticket y Lugar se ejecutan antes de Hibernate
-para impedir que ddl-auto=update convierta floats redondeando datos sin
-validacion. Cada script usa un bloque SQL atomico e idempotente; en bases
-nuevas sin tablas, JPA conserva la creacion habitual. Un bloqueo asesor
+Desde B02-23, Flyway ejecuta V1 (esquema base) y V2 (importes decimales)
+antes de la validacion de Hibernate. El bloque SQL monetario sigue siendo
+atomico e idempotente, con la misma validacion de importes. Consultar
+[la estrategia de migraciones](database-schema-pagination.md) para adoptar
+bases anteriores con respaldo y consentimiento explicito. Un bloqueo asesor
 serializa la migracion entre instancias. Si los datos no son representables,
 la inicializacion falla sin modificar los importes ni convertir parcialmente
 las columnas del mismo microservicio. Los NULL existentes no se cambian.
@@ -35,8 +36,8 @@ Antes de desplegar en una base con datos:
 
 No se introduce una transaccion distribuida entre las dos bases. Si alguna
 migracion falla, mantener el servicio afectado detenido, revisar el dato y
-reintentar tras resolverlo. La estrategia de migraciones de todo el proyecto
-se aborda por separado (B02-23).
+reintentar tras resolverlo. La estrategia de migraciones de todo el proyecto se encuentra en
+[database-schema-pagination.md](database-schema-pagination.md).
 
 ## Pruebas de migracion
 

@@ -116,7 +116,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-cliente:5432/ticketya_clientes
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: "${TICKETYA_DB_PASSWORD:?Required}"
-      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      TICKETYA_FLYWAY_ADOPT_EXISTING: "${TICKETYA_FLYWAY_ADOPT_EXISTING:-false}"
       TICKETYA_MONGO_URI: mongodb://mongodb:27017/ticketya_preferencias
       TICKETYA_SMTP_HOST: mailpit
       TICKETYA_SMTP_PORT: 1025
@@ -155,7 +155,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-evento:5432/ticketya_eventos
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: "${TICKETYA_DB_PASSWORD:?Required}"
-      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      TICKETYA_FLYWAY_ADOPT_EXISTING: "${TICKETYA_FLYWAY_ADOPT_EXISTING:-false}"
       TICKETYA_REDIS_HOST: redis
       TICKETYA_CLIENTE_URL: http://cliente:8081
       TICKETYA_TICKET_URL: http://ticket:8084
@@ -178,6 +178,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-lugar:5432/ticketya_lugares
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: "${TICKETYA_DB_PASSWORD:?Required}"
+      TICKETYA_FLYWAY_ADOPT_EXISTING: "${TICKETYA_FLYWAY_ADOPT_EXISTING:-false}"
       TICKETYA_JWT_SECRET: "${TICKETYA_JWT_SECRET:?Required}"
       TICKETYA_INTERNAL_KEY: "${TICKETYA_INTERNAL_KEY:?Required}"
       TICKETYA_DEMO_SEED: "${TICKETYA_DEMO_SEED:-false}"
@@ -203,6 +204,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-ticket:5432/ticketya_tickets
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: "${TICKETYA_DB_PASSWORD:?Required}"
+      TICKETYA_FLYWAY_ADOPT_EXISTING: "${TICKETYA_FLYWAY_ADOPT_EXISTING:-false}"
       TICKETYA_REDIS_HOST: redis
       TICKETYA_CLIENTE_URL: http://cliente:8081
       TICKETYA_EVENTO_URL: http://evento:8082
@@ -218,55 +220,6 @@ services:
       postgres-ticket: {condition: service_healthy}
       redis: {condition: service_healthy}
     restart: unless-stopped
-
-  migrate-ticket:
-    profiles: [apps]
-    image: postgres:16-alpine
-    environment:
-      PGPASSWORD: "${TICKETYA_DB_PASSWORD:?Required}"
-    volumes:
-      - ./db/migrations:/migrations:ro
-    depends_on:
-      postgres-ticket:
-        condition: service_healthy
-      ticket:
-        condition: service_started
-    command:
-      - /bin/sh
-      - -c
-      - |
-        echo "Esperando que Hibernate cree las tablas de Ticket..."
-        
-        until [ "$$(psql \
-          -h postgres-ticket \
-          -U postgres \
-          -d ticketya_tickets \
-          -tAc "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('compra','ticket','aviso_cancelacion')")" = "3" ]
-        do
-          sleep 2
-        done
-
-        echo "Tablas base creadas"
-
-        for archivo in \
-          001_ticket_asiento_activo.sql \
-          002_idempotencia_p5.sql \
-          003_bloqueo_cancelacion_eventos.sql \
-          004_aviso_entrega_ticket.sql \
-          005_p11_ticket.sql
-        do
-          echo "Aplicando $$archivo"
-
-          psql \
-            -X \
-            -v ON_ERROR_STOP=1 \
-            -h postgres-ticket \
-            -U postgres \
-            -d ticketya_tickets \
-            -f "/migrations/$$archivo" || exit 1
-        done
-
-        echo "Migraciones de Ticket completadas"
 
   gateway:
     profiles: [apps]
@@ -291,8 +244,6 @@ services:
         condition: service_started
       ticket:
         condition: service_started
-      migrate-ticket:
-        condition: service_completed_successfully
     restart: unless-stopped
 
   frontend:

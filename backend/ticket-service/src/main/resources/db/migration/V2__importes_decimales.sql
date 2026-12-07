@@ -1,6 +1,6 @@
 -- Conversion de importes existentes sin redondear datos historicos.
 -- Un unico bloque transaccional: cualquier incompatibilidad aborta todo.
--- Si no existen las tablas, Hibernate las crea luego con NUMERIC(19,2).
+-- V1 crea las tablas nuevas con NUMERIC(19,2).
 DO $migration$
 DECLARE
     campo record;

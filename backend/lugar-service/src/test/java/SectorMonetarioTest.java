@@ -1,4 +1,4 @@
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.microserviciolugar.entity.SectorEntity;
 import com.microserviciolugar.repository.SectorRepository;
 import com.microserviciolugar.service.LugarService;
@@ -24,7 +24,7 @@ class SectorMonetarioTest {
 
     private SectorEntity sector(String tipo, String precio) throws Exception {
         // Deserializacion JSON real: el contrato sigue usando un numero.
-        return new ObjectMapper().readValue(
+        return new JsonMapper().readValue(
                 "{\"nombre\":\"Sector prueba\",\"tipo\":\"" + tipo
                         + "\",\"cupos\":20,\"idEvento\":\"evento-1\",\"precio\":" + precio + "}",
                 SectorEntity.class);

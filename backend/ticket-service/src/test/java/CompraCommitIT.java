@@ -13,7 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -42,7 +42,7 @@ import static org.mockito.Mockito.*;
         "spring.datasource.url=jdbc:postgresql://127.0.0.1:5438/ticketya_ticket_consistency_test",
         "spring.datasource.username=postgres",
         "spring.datasource.password=ticketya-consistency-test",
-        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.jpa.hibernate.ddl-auto=validate",
         "spring.jpa.show-sql=false",
         "spring.devtools.restart.enabled=false",
         "ticketya.demo.seed=false",
@@ -58,11 +58,11 @@ class CompraCommitIT {
 
     @Autowired private CompraService service;
     @Autowired private JdbcTemplate jdbc;
-    @MockBean private RestTemplate restTemplate;
-    @MockBean private PagoMockService pagoMockService;
-    @MockBean private ColaService colaService;
-    @MockBean private StringRedisTemplate redisTemplate;
-    @MockBean private NotificacionCompraService notificacionCompraService;
+    @MockitoBean private RestTemplate restTemplate;
+    @MockitoBean private PagoMockService pagoMockService;
+    @MockitoBean private ColaService colaService;
+    @MockitoBean private StringRedisTemplate redisTemplate;
+    @MockitoBean private NotificacionCompraService notificacionCompraService;
 
     private final List<EstadoDurable> confirmaciones = new CopyOnWriteArrayList<>();
     private final List<EstadoDurable> retirosFila = new CopyOnWriteArrayList<>();
@@ -73,8 +73,6 @@ class CompraCommitIT {
     void preparar() throws Exception {
         assertEquals("ticketya_ticket_consistency_test",
                 jdbc.queryForObject("SELECT current_database()", String.class));
-        jdbc.execute("CREATE TABLE IF NOT EXISTS evento_bloqueo_venta (" +
-                "id_evento VARCHAR(255) PRIMARY KEY, fecha_bloqueo TIMESTAMPTZ NOT NULL DEFAULT now())");
         jdbc.update("DELETE FROM ticket");
         jdbc.update("DELETE FROM compra");
         jdbc.update("DELETE FROM evento_bloqueo_venta");

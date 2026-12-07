@@ -1,16 +1,14 @@
 package com.microserviciolugar.dto;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonDeserializer;
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
+import tools.jackson.databind.annotation.JsonDeserialize;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.Data;
-
-import java.io.IOException;
 
 @Data
 public class ReservaAsientoRequest {
@@ -24,12 +22,12 @@ public class ReservaAsientoRequest {
     private String idCliente;
 
     public static class IdAsientoDeserializer
-            extends JsonDeserializer<Long> {
+            extends ValueDeserializer<Long> {
 
         @Override
         public Long deserialize(
                 JsonParser parser,
-                DeserializationContext context) throws IOException {
+                DeserializationContext context) {
 
             if (parser.currentToken() == JsonToken.VALUE_NUMBER_INT) {
                 return parser.getLongValue();
@@ -37,7 +35,7 @@ public class ReservaAsientoRequest {
 
             if (parser.currentToken() == JsonToken.VALUE_STRING) {
                 try {
-                    return Long.valueOf(parser.getText());
+                    return Long.valueOf(parser.getString());
                 } catch (NumberFormatException e) {
                     return context.reportInputMismatch(
                             Long.class, "idAsiento debe ser un entero");

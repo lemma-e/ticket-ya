@@ -176,7 +176,7 @@ public class CompraService {
 
     private BigDecimal consultarPrecio(DatosCompra datos) {
         String urlPrecio = UriComponentsBuilder
-                .fromHttpUrl(URL_LUGAR + "/lugares/interno/sectores/" + datos.idSector() + "/precio")
+                .fromUriString(URL_LUGAR + "/lugares/interno/sectores/" + datos.idSector() + "/precio")
                 .queryParam("idEvento", datos.idEvento()).toUriString();
         PrecioSectorResponse respuesta = restTemplate.getForObject(urlPrecio, PrecioSectorResponse.class);
         if (respuesta == null || respuesta.getPrecio() == null) {
@@ -446,7 +446,7 @@ public class CompraService {
 
     private void cancelarReservaGeneral(Long idReserva, Long idSector, String idCliente) {
         try {
-            String url = UriComponentsBuilder.fromHttpUrl(
+            String url = UriComponentsBuilder.fromUriString(
                     URL_LUGAR + "/lugares/sectores/generales/reservas/" + idReserva)
                     .queryParam("idSector", idSector)
                     .queryParam("idCliente", idCliente).toUriString();
@@ -511,7 +511,7 @@ public class CompraService {
     private void cancelarReservas(List<Long> ids, String idCliente) {
         for (Long idAsiento : ids) {
             try {
-                String url = UriComponentsBuilder.fromHttpUrl(
+                String url = UriComponentsBuilder.fromUriString(
                         URL_LUGAR + "/lugares/reservas/" + idAsiento)
                         .queryParam("idCliente", idCliente).toUriString();
                 restTemplate.exchange(url, HttpMethod.DELETE, null, String.class);
