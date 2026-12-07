@@ -16,6 +16,14 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.microservicioticket.Repository.CompraRepository;
+import com.microservicioticket.entity.CompraEntity;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.NullSource;
+
 @ExtendWith(MockitoExtension.class)
 public class    EscaneoQrServiceTest {
     private static final String QR = "TICKETYA-QR-PRUEBA";
@@ -28,6 +36,8 @@ public class    EscaneoQrServiceTest {
     private RestTemplate restTemplate;
     @InjectMocks
     private TicketService ticketService;
+    @Mock
+    private CompraRepository compraRepository;
 
     private TicketEntity ticket() {
         TicketEntity t = new TicketEntity();
@@ -51,6 +61,8 @@ public class    EscaneoQrServiceTest {
 
         assertTrue(resultado.isUsado());
         verify(ticketRepository).saveAndFlush(t);
+        assertNull(t.getIdCompra());
+        verifyNoInteractions(compraRepository);
     }
 
     @Test
@@ -148,5 +160,171 @@ public class    EscaneoQrServiceTest {
         assertThrows(ResourceAccessException.class,
                 () -> ticketService.marcarEntradaUtilizada(QR, EVENTO));
         verify(ticketRepository, never()).saveAndFlush(any());
+    }
+
+    private TicketEntity ticketConCompra() {
+        TicketEntity t = ticket();
+        t.setIdCompra(10L);
+        return t;
+    }
+
+    private CompraEntity compra(String estado) {
+        CompraEntity compra = new CompraEntity();
+        compra.setId(10L);
+        compra.setEstado(estado);
+        return compra;
+    }
+
+    private void verificarRechazo(TicketEntity t, String mensaje) {
+        IllegalStateException error = assertThrows(
+                IllegalStateException.class,
+                () -> ticketService.marcarEntradaUtilizada(QR, EVENTO)
+        );
+
+        assertEquals(mensaje, error.getMessage());
+        assertFalse(t.isUsado());
+
+        verify(ticketRepository).findByQrCodeParaRevision(QR);
+        verifyNoMoreInteractions(ticketRepository);
+    }
+
+    @Test
+    void noPermiteQrDeCompraPendiente() {
+        TicketEntity t = ticketConCompra();
+
+        when(ticketRepository.findByQrCodeParaRevision(QR))
+                .thenReturn(Optional.of(t));
+
+        when(compraRepository.findById(10L))
+                .thenReturn(Optional.of(compra("PENDIENTE_CONFIRMACION")));
+
+        verificarRechazo(t, "La compra asociada al ticket no esta confirmada");
+
+        verify(compraRepository).findById(10L);
+        verifyNoMoreInteractions(compraRepository);
+        verifyNoInteractions(restTemplate);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "PUBLICADO, SIN_SOLICITUD",
+            "AGOTADO, SIN_SOLICITUD",
+            "PUBLICADO, RECHAZADA"
+    })
+    void permiteQrDeCompraConfirmada(String estadoEvento,
+                                     String estadoDevolucion) {
+        TicketEntity t = ticketConCompra();
+        t.setEstadoDevolucion(estadoDevolucion);
+
+        when(ticketRepository.findByQrCodeParaRevision(QR))
+                .thenReturn(Optional.of(t));
+
+        when(compraRepository.findById(10L))
+                .thenReturn(Optional.of(compra("CONFIRMADA")));
+
+        when(restTemplate.getForObject(URL, Map.class))
+                .thenReturn(Map.of(
+                        "id", EVENTO,
+                        "estado", estadoEvento
+                ));
+
+        when(ticketRepository.saveAndFlush(t)).thenReturn(t);
+
+        TicketEntity resultado =
+                ticketService.marcarEntradaUtilizada(QR, EVENTO);
+
+        assertSame(t, resultado);
+        assertTrue(resultado.isUsado());
+
+        verify(compraRepository).findById(10L);
+        verify(ticketRepository).saveAndFlush(t);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {
+            "REINTEGRADA",
+            "CANCELADA",
+            "DEVUELTA",
+            "DESCONOCIDO",
+            ""
+    })
+    void noPermiteQrDeCompraNoConfirmada(String estado) {
+        TicketEntity t = ticketConCompra();
+
+        when(ticketRepository.findByQrCodeParaRevision(QR))
+                .thenReturn(Optional.of(t));
+
+        when(compraRepository.findById(10L))
+                .thenReturn(Optional.of(compra(estado)));
+
+        verificarRechazo(t, "La compra asociada al ticket no esta confirmada");
+
+        verify(compraRepository).findById(10L);
+        verifyNoMoreInteractions(compraRepository);
+        verifyNoInteractions(restTemplate);
+    }
+
+    @Test
+    void noPermiteQrDeCompraInexistente() {
+        TicketEntity t = ticketConCompra();
+
+        when(ticketRepository.findByQrCodeParaRevision(QR))
+                .thenReturn(Optional.of(t));
+
+        when(compraRepository.findById(10L))
+                .thenReturn(Optional.empty());
+
+        verificarRechazo(t, "La compra asociada al ticket no existe");
+
+        verify(compraRepository).findById(10L);
+        verifyNoMoreInteractions(compraRepository);
+        verifyNoInteractions(restTemplate);
+    }
+
+    @Test
+    void compraConfirmadaNoPermiteIngresoAEventoCancelado() {
+        TicketEntity t = ticketConCompra();
+
+        when(ticketRepository.findByQrCodeParaRevision(QR))
+                .thenReturn(Optional.of(t));
+
+        when(compraRepository.findById(10L))
+                .thenReturn(Optional.of(compra("CONFIRMADA")));
+
+        when(restTemplate.getForObject(URL, Map.class))
+                .thenReturn(Map.of(
+                        "id", EVENTO,
+                        "estado", "CANCELADO"
+                ));
+
+        verificarRechazo(t, "El evento no admite ingresos en su estado actual");
+
+        verify(compraRepository).findById(10L);
+        verifyNoMoreInteractions(compraRepository);
+        verify(restTemplate).getForObject(URL, Map.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "PENDIENTE",
+            "APROBADA_PENDIENTE_REINTEGRO",
+            "CANCELACION_PENDIENTE_REINTEGRO",
+            "REINTEGRADA_PENDIENTE_LIBERACION",
+            "DEVUELTA"
+    })
+    void noPermiteDevolucionDeTicketConCompra(String estado) {
+        TicketEntity t = ticketConCompra();
+        t.setEstadoDevolucion(estado);
+
+        when(ticketRepository.findByQrCodeParaRevision(QR))
+                .thenReturn(Optional.of(t));
+
+        verificarRechazo(
+                t,
+                "La entrada no esta habilitada por su estado de devolucion"
+        );
+
+        verifyNoInteractions(compraRepository, restTemplate);
     }
 }
