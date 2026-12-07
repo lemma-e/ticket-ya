@@ -2,8 +2,8 @@ package com.microserviciocliente.controller;
 
 
 import com.microserviciocliente.entity.ClienteEntity;
+import com.ticketya.http.Paginacion;
 import com.microserviciocliente.entity.PreferenciasEntity;
-import com.microserviciocliente.entity.NotificacionEntity;
 import com.microserviciocliente.dto.NotificacionCancelacionRequest;
 import com.microserviciocliente.dto.EventoEntityDTO;
 import com.microserviciocliente.dto.NotificacionRequest;
@@ -167,8 +167,17 @@ public class ClienteController {
     // Bandeja de notificaciones que consulta el comprador desde el Gateway
     @GetMapping("/{id}/notificaciones")
     @PreAuthorize("#id == authentication.name or hasRole('ADMINISTRADOR')")
-    public ResponseEntity<List<NotificacionEntity>> consultarNotificaciones(@PathVariable String id) {
-        return ResponseEntity.ok(notificacionService.listarPorCliente(id));
+    public ResponseEntity<?> consultarNotificaciones(@PathVariable String id,
+            @RequestParam(required = false) Integer pagina,
+            @RequestParam(required = false) Integer tamano) {
+        try {
+            Paginacion paginacion = Paginacion.opcional(pagina, tamano);
+            return ResponseEntity.ok(paginacion == null
+                    ? notificacionService.listarPorCliente(id)
+                    : notificacionService.listarPorCliente(id, paginacion));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 
     // Un unico login para cliente, organizador, administrador y personal de acceso

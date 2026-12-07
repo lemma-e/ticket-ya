@@ -132,7 +132,18 @@ paths:
         schema:
           type: string
         example: cliente-01
+      - name: pagina
+        in: query
+        required: false
+        schema: { type: integer, minimum: 0 }
+        description: Indice desde cero. Debe enviarse junto con tamano.
+      - name: tamano
+        in: query
+        required: false
+        schema: { type: integer, minimum: 1, maximum: 100 }
+        description: Limite de registros. Sin ninguno de los dos parametros se conserva la lista completa.
       responses:
+        '400': { description: Parametros de paginacion invalidos }
         '200':
           description: Operacion correcta
           content:

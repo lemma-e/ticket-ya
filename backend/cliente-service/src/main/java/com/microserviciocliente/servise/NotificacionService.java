@@ -1,6 +1,8 @@
 package com.microserviciocliente.servise;
 
 import com.microserviciocliente.dto.NotificacionCancelacionRequest;
+import com.ticketya.http.Paginacion;
+import org.springframework.data.domain.PageRequest;
 import com.microserviciocliente.dto.NotificacionRequest;
 import com.microserviciocliente.dto.NotificacionPublicacionRequest;
 import com.microserviciocliente.entity.NotificacionEntity;
@@ -97,6 +99,14 @@ public class NotificacionService {
     public List<NotificacionEntity> listarPorCliente(String idCliente) {
         if (vacio(idCliente)) throw new IllegalArgumentException("Cliente no valido");
         return notificacionRepository.findByIdClienteOrderByFechaCreacionDesc(idCliente);
+    }
+
+    @Transactional(readOnly = true)
+    public List<NotificacionEntity> listarPorCliente(String idCliente, Paginacion paginacion) {
+        if (paginacion == null) return listarPorCliente(idCliente);
+        if (vacio(idCliente)) throw new IllegalArgumentException("Cliente no valido");
+        return notificacionRepository.findByIdClienteOrderByFechaCreacionDescIdDesc(idCliente,
+                PageRequest.of(paginacion.pagina(), paginacion.tamano()));
     }
 
     private boolean vacio(String valor) { return valor == null || valor.isBlank(); }

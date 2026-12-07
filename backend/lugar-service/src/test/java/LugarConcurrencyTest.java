@@ -10,7 +10,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean; // <--- IMPORTANTE
+import org.springframework.test.context.bean.override.mockito.MockitoBean; // <--- IMPORTANTE
 import org.springframework.data.redis.core.StringRedisTemplate; // <--- IMPORTANTE
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfEnvironmentVariable(named = "TICKETYA_TEST_DB", matches = "AISLADA")
 @SpringBootTest(classes = LugarServiceApplication.class,
                 properties = {"spring.datasource.url=jdbc:postgresql://localhost:5436/ticketya_lugares_test",
-                                "spring.jpa.hibernate.ddl-auto=create-drop"
+                                "spring.jpa.hibernate.ddl-auto=validate"
                             })
 public class
 LugarConcurrencyTest {
@@ -51,7 +51,7 @@ LugarConcurrencyTest {
             reporteSectorLugarService;
 
 
-    @MockBean
+    @MockitoBean
     private StringRedisTemplate redisTemplate;
 
     @BeforeEach

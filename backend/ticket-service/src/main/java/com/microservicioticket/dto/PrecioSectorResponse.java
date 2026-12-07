@@ -1,12 +1,11 @@
 package com.microservicioticket.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonDeserializer;
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 
 /** Solo se necesita el precio del contrato interno de Lugar. */
@@ -27,10 +26,9 @@ public class PrecioSectorResponse {
 
     // Leer el token decimal directamente, no pasar por Double.
     // Conservar el rechazo anterior de precios que no eran numeros JSON.
-    public static class PrecioNumerico extends JsonDeserializer<BigDecimal> {
+    public static class PrecioNumerico extends ValueDeserializer<BigDecimal> {
         @Override
-        public BigDecimal deserialize(JsonParser parser, DeserializationContext context)
-                throws IOException {
+        public BigDecimal deserialize(JsonParser parser, DeserializationContext context) {
             if (!parser.currentToken().isNumeric()) {
                 parser.skipChildren();
                 return null;

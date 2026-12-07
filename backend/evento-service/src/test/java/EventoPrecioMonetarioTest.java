@@ -1,4 +1,5 @@
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.microServicioEvento.dto.BusquedaEventoFiltro;
 import com.microServicioEvento.dto.EventoBusquedaDTO;
 import com.microServicioEvento.entity.EventoEntity;
@@ -50,7 +51,7 @@ class EventoPrecioMonetarioTest {
         assertEquals(new BigDecimal("99999999999999.98"), resultado.get(0).getPrecioDesde());
         assertEquals(new BigDecimal("99999999999999.99"), resultado.get(1).getPrecioDesde());
         assertNull(resultado.get(2).getPrecioDesde());
-        ObjectMapper mapper = new ObjectMapper();
+        ObjectMapper mapper = new JsonMapper();
         assertTrue(mapper.readTree(mapper.writeValueAsString(resultado.get(0)))
                 .get("precioDesde").isNumber());
     }

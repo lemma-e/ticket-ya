@@ -2,15 +2,13 @@ import com.microserviciocliente.entity.ClienteEntity;
 import com.microserviciocliente.repository.ClienteRepository;
 import com.microserviciocliente.servise.JwtService;
 import com.microserviciocliente.servise.LoginService;
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
+import com.microserviciocliente.config.SecurityConfig;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Optional;
 
@@ -37,21 +35,19 @@ class AutenticacionSeguraRolesTest {
         ReflectionTestUtils.setField(login, "claveAcceso", "clave-personal-correcta");
     }
 
-    private Claims claims(String token) {
-        return Jwts.parserBuilder()
-                .setSigningKey(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)))
-                .build().parseClaimsJws(token).getBody();
+    private Jwt claims(String token) {
+        return new SecurityConfig().jwtDecoder(SECRET).decode(token);
     }
 
     @Test
     void administradorConClaveCorrectaRecibeRolYEmisorValidos() {
         Map<String, String> respuesta = login.ingresar("admin-test", "clave-admin-correcta");
-        Claims jwt = claims(respuesta.get("token"));
+        Jwt jwt = claims(respuesta.get("token"));
         assertEquals("ADMINISTRADOR", respuesta.get("rol"));
         assertEquals("admin-test", jwt.getSubject());
-        assertEquals("ADMINISTRADOR", jwt.get("roles", String.class));
-        assertEquals("ticketya", jwt.getIssuer());
-        assertNotNull(jwt.getExpiration());
+        assertEquals("ADMINISTRADOR", jwt.getClaimAsString("roles"));
+        assertEquals("ticketya", jwt.getClaimAsString("iss"));
+        assertNotNull(jwt.getExpiresAt());
     }
 
     @Test
@@ -69,7 +65,7 @@ class AutenticacionSeguraRolesTest {
         when(clientes.findById("cliente-test")).thenReturn(Optional.of(cliente));
         Map<String, String> respuesta = login.ingresar("cliente-test", "clave-cliente-correcta");
         assertEquals("CLIENTE", respuesta.get("rol"));
-        assertEquals("CLIENTE", claims(respuesta.get("token")).get("roles", String.class));
+        assertEquals("CLIENTE", claims(respuesta.get("token")).getClaimAsString("roles"));
     }
 
     @Test

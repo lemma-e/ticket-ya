@@ -1,6 +1,8 @@
 package com.microServicioEvento.service;
 
 import com.microServicioEvento.dto.BusquedaEventoFiltro;
+import com.ticketya.http.Paginacion;
+import org.springframework.data.domain.PageRequest;
 import com.microServicioEvento.dto.EventoBusquedaDTO;
 import com.microServicioEvento.entity.EventoEntity;
 import com.microServicioEvento.entity.EventoParticipanteEntity;
@@ -56,6 +58,7 @@ public class EventoBusquedaService {
         if (filtro == null) {
             filtro = new BusquedaEventoFiltro();
         }
+        Paginacion paginacion = Paginacion.opcional(filtro.getPagina(), filtro.getTamano());
         String orden = limpiar(filtro.getOrdenarPor());
         if (orden == null) orden = "fecha";
         orden = orden.toLowerCase(Locale.ROOT);
@@ -87,14 +90,14 @@ public class EventoBusquedaService {
         Set<Long> idsLugares = null;
         String ciudad = limpiar(filtro.getCiudad());
         if (ciudad != null) {
-            java.net.URI url = UriComponentsBuilder.fromHttpUrl(URL_LUGAR + "/lugares/buscarPorCiudad")
+            java.net.URI url = UriComponentsBuilder.fromUriString(URL_LUGAR + "/lugares/buscarPorCiudad")
                     .queryParam("ciudad", ciudad).build().encode().toUri();
             Long[] ids = restTemplate.getForObject(url, Long[].class);
             idsLugares = new HashSet<>();
             if (ids != null) idsLugares.addAll(List.of(ids));
         }
         if (filtro.getLat() != null) {
-            String url = UriComponentsBuilder.fromHttpUrl(URL_LUGAR + "/lugares/buscarPorUbicacion")
+            String url = UriComponentsBuilder.fromUriString(URL_LUGAR + "/lugares/buscarPorUbicacion")
                     .queryParam("lat", filtro.getLat())
                     .queryParam("lon", filtro.getLon()).toUriString();
             Long[] ids = restTemplate.getForObject(url, Long[].class);
@@ -135,7 +138,17 @@ public class EventoBusquedaService {
             }
             return cb.and(condiciones.toArray(new Predicate[0]));
         };
-        List<EventoEntity> eventos = new ArrayList<>(eventoRepository.findAll(spec));
+        boolean paginarEnPostgres = paginacion != null
+                && ("fecha".equals(orden) || ("relevancia".equals(orden) && texto == null));
+        List<EventoEntity> eventos;
+        if (paginarEnPostgres) {
+            // PostgreSQL ordena los null al final para ASC. Limitar antes de consultar Lugar.
+            eventos = new ArrayList<>(eventoRepository.findAll(spec, PageRequest.of(
+                    paginacion.pagina(), paginacion.tamano(),
+                    org.springframework.data.domain.Sort.by("fechaHora", "id"))).getContent());
+        } else {
+            eventos = new ArrayList<>(eventoRepository.findAll(spec));
+        }
         if (eventos.isEmpty()) return List.of();
 
         List<String> idsEventos = eventos.stream().map(EventoEntity::getId).toList();
@@ -153,8 +166,14 @@ public class EventoBusquedaService {
             eventos.sort(Comparator.comparingInt(
                             (EventoEntity e) -> -puntajeRelevancia(e, busqueda, nombres.get(e.getId())))
                     .thenComparing(porFecha));
-        } else {
+        } else if (!paginarEnPostgres) {
             eventos.sort(porFecha);
+        }
+        // Precio y relevancia necesitan el orden global antes de recortar.
+        if (paginacion != null && !paginarEnPostgres) {
+            int inicio = Math.min(paginacion.desplazamiento(), eventos.size());
+            int fin = (int) Math.min((long) inicio + paginacion.tamano(), eventos.size());
+            eventos = eventos.subList(inicio, fin);
         }
         List<EventoBusquedaDTO> resultado = new ArrayList<>();
         for (EventoEntity evento : eventos) {

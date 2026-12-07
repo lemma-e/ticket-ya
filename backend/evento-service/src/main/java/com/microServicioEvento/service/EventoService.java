@@ -225,7 +225,7 @@ public class EventoService {
 
     private Map<String, Object> procesarReintegrosCancelacion(String id, String idAdministrador) {
         String url = UriComponentsBuilder
-                .fromHttpUrl(URL_TICKET + "/ticket/interno/eventos/" + id + "/procesar-cancelacion")
+                .fromUriString(URL_TICKET + "/ticket/interno/eventos/" + id + "/procesar-cancelacion")
                 .queryParam("idAdministrador", idAdministrador)
                 .toUriString();
         Map<String, Object> resultado;
@@ -300,7 +300,7 @@ public class EventoService {
      */
     @Cacheable(
             cacheNames = "busqueda-eventos",
-            key = "'decimal-v1:' + @eventoCacheVersion.actual() + ':' + (#p0 == null ? 'sin-filtros' : #p0.toString())"
+            key = "'paginacion-v1:' + @eventoCacheVersion.actual() + ':' + (#p0 == null ? 'sin-filtros' : #p0.toString())"
     )
     public List<EventoBusquedaDTO> buscarEventos(BusquedaEventoFiltro filtro) {
         return eventoBusquedaService.buscarEventos(filtro);
@@ -407,7 +407,7 @@ public class EventoService {
             throw new IllegalStateException("El evento necesita al menos un participante");
         }
         String url = UriComponentsBuilder
-                .fromHttpUrl(URL_LUGAR + "/lugares/interno/eventos/" + evento.getId() + "/configuracion")
+                .fromUriString(URL_LUGAR + "/lugares/interno/eventos/" + evento.getId() + "/configuracion")
                 .queryParam("idLugar", evento.getIdLugar())
                 .toUriString();
         Map<String, Object> datos = restTemplate.getForObject(url, Map.class);

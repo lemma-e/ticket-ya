@@ -1,6 +1,9 @@
 package com.microservicioticket.service;
 
 import com.microservicioticket.entity.TicketEntity;
+import com.ticketya.http.Paginacion;
+import org.springframework.data.domain.PageRequest;
+import java.util.Locale;
 import com.microservicioticket.Repository.TicketRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,11 +43,26 @@ public class TicketService {
         return ticketRepository.findByIdClienteOrderByIdDesc(idCliente);
     }
 
+    public List<TicketEntity> obtenerTicketsCliente(String idCliente, Paginacion paginacion) {
+        if (paginacion == null) return obtenerTicketsCliente(idCliente);
+        return ticketRepository.findByIdClienteOrderByIdDesc(idCliente,
+                PageRequest.of(paginacion.pagina(), paginacion.tamano()));
+    }
+
+    public List<TicketEntity> listarDevoluciones(String estado, Paginacion paginacion) {
+        if (paginacion == null) return listarDevoluciones(estado);
+        PageRequest pagina = PageRequest.of(paginacion.pagina(), paginacion.tamano());
+        if (estado == null || estado.isBlank()) {
+            return ticketRepository.findByEstadoDevolucionNotOrderByIdDesc("SIN_SOLICITUD", pagina);
+        }
+        return ticketRepository.findByEstadoDevolucionOrderByIdDesc(estado.trim().toUpperCase(Locale.ROOT), pagina);
+    }
+
     public List<TicketEntity> listarDevoluciones(String estado) {
         if (estado == null || estado.isBlank()) {
             return ticketRepository.findByEstadoDevolucionNotOrderByIdDesc("SIN_SOLICITUD");
         }
-        return ticketRepository.findByEstadoDevolucionOrderByIdDesc(estado.trim().toUpperCase());
+        return ticketRepository.findByEstadoDevolucionOrderByIdDesc(estado.trim().toUpperCase(Locale.ROOT));
     }
 
     /**

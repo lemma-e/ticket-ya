@@ -1,6 +1,7 @@
 package com.microservicioticket.controller;
 
 import com.microservicioticket.entity.TicketEntity;
+import com.ticketya.http.Paginacion;
 import com.microservicioticket.service.TicketService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -20,14 +21,32 @@ public class TicketController {
 
     @GetMapping("/clientes/{idCliente}")
     @PreAuthorize("hasRole('ADMINISTRADOR') or (hasRole('CLIENTE') and #idCliente == authentication.name)")
-    public ResponseEntity<?> obtenerPorCliente(@PathVariable String idCliente) {
-        return ResponseEntity.ok(ticketService.obtenerTicketsCliente(idCliente));
+    public ResponseEntity<?> obtenerPorCliente(@PathVariable String idCliente,
+            @RequestParam(required = false) Integer pagina,
+            @RequestParam(required = false) Integer tamano) {
+        try {
+            Paginacion paginacion = Paginacion.opcional(pagina, tamano);
+            return ResponseEntity.ok(paginacion == null
+                    ? ticketService.obtenerTicketsCliente(idCliente)
+                    : ticketService.obtenerTicketsCliente(idCliente, paginacion));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 
     @GetMapping("/devoluciones")
     @PreAuthorize("hasRole('ADMINISTRADOR')")
-    public ResponseEntity<?> listarDevoluciones(@RequestParam(required = false) String estado) {
-        return ResponseEntity.ok(ticketService.listarDevoluciones(estado));
+    public ResponseEntity<?> listarDevoluciones(@RequestParam(required = false) String estado,
+            @RequestParam(required = false) Integer pagina,
+            @RequestParam(required = false) Integer tamano) {
+        try {
+            Paginacion paginacion = Paginacion.opcional(pagina, tamano);
+            return ResponseEntity.ok(paginacion == null
+                    ? ticketService.listarDevoluciones(estado)
+                    : ticketService.listarDevoluciones(estado, paginacion));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 
     @GetMapping("/{id}")

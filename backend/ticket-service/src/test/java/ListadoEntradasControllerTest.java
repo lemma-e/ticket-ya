@@ -32,7 +32,7 @@ public class ListadoEntradasControllerTest {
         when(ticketService.obtenerTicketsCliente("cliente1"))
                 .thenReturn(List.of(ticket));
 
-        ResponseEntity<?> respuesta = ticketController.obtenerPorCliente("cliente1");
+        ResponseEntity<?> respuesta = ticketController.obtenerPorCliente("cliente1", null, null);
 
         assertEquals(HttpStatus.OK, respuesta.getStatusCode());
         assertEquals(1, ((List<?>) respuesta.getBody()).size());

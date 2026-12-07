@@ -14,6 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -29,6 +30,7 @@ import java.util.Date;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "ticketya.jwt.secret=" + GatewayRoutingTest.SECRET
 )
+@AutoConfigureWebTestClient
 class GatewayRoutingTest {
 
     static final String SECRET =
