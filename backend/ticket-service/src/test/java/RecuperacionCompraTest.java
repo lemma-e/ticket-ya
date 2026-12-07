@@ -1,3 +1,6 @@
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 import com.microservicioticket.dto.PrecioSectorResponse;
 import java.math.BigDecimal;
 import com.microservicioticket.Repository.CompraRepository;
@@ -32,6 +35,7 @@ import static org.mockito.ArgumentMatchers.*;
 
 @ExtendWith(MockitoExtension.class)
 class RecuperacionCompraTest {
+    @Mock private PlatformTransactionManager transactionManager;
     @Mock private EntityManager entityManager;
     @Mock private Query query;
     @Mock private CompraRepository compraRepository;
@@ -44,6 +48,8 @@ class RecuperacionCompraTest {
 
     @BeforeEach
     void configurar() {
+        lenient().when(transactionManager.getTransaction(any(TransactionDefinition.class)))
+                .thenAnswer(inv -> new SimpleTransactionStatus());
         ReflectionTestUtils.setField(compraService, "maxEntradas", 4);
     }
 

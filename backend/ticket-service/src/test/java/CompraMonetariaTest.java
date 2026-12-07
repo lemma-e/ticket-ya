@@ -1,3 +1,6 @@
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 import com.microservicioticket.Repository.CompraRepository;
 import com.microservicioticket.Repository.TicketRepository;
 import com.microservicioticket.dto.CompraGeneralRequest;
@@ -29,6 +32,7 @@ import org.springframework.web.client.RestTemplate;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -49,6 +53,7 @@ class CompraMonetariaTest {
     private static final int CANTIDAD = 3;
     private static final List<Long> ASIENTOS = List.of(101L, 102L, 103L);
 
+    @Mock private PlatformTransactionManager transactionManager;
     @Mock private EntityManager entityManager;
     @Mock private Query query;
     @Mock private CompraRepository compraRepository;
@@ -65,6 +70,8 @@ class CompraMonetariaTest {
 
     @BeforeEach
     void preparar() {
+        lenient().when(transactionManager.getTransaction(any(TransactionDefinition.class)))
+                .thenAnswer(inv -> new SimpleTransactionStatus());
         RestTemplate restTemplate = new RestTemplate();
         http = MockRestServiceServer.bindTo(restTemplate).build();
         ReflectionTestUtils.setField(service, "restTemplate", restTemplate);
@@ -121,11 +128,15 @@ class CompraMonetariaTest {
             return compra;
         });
         AtomicLong ids = new AtomicLong(200);
+        List<TicketEntity> persistidos = new ArrayList<>();
         when(ticketRepository.saveAndFlush(any(TicketEntity.class))).thenAnswer(inv -> {
             TicketEntity ticket = inv.getArgument(0);
             ticket.setId(ids.incrementAndGet());
+            persistidos.add(ticket);
             return ticket;
         });
+        when(compraRepository.findById(99L)).thenAnswer(inv -> Optional.of(compraGuardada.get()));
+        when(ticketRepository.findByIdCompra(99L)).thenAnswer(inv -> new ArrayList<>(persistidos));
     }
 
     private CompraResponse comprar(boolean general) {

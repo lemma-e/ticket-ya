@@ -12,7 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean; // <--- IMPORTANTE
 import org.springframework.data.redis.core.StringRedisTemplate; // <--- IMPORTANTE
-import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -56,8 +56,10 @@ LugarConcurrencyTest {
 
     @BeforeEach
     void setupRedisMock() {
-        ValueOperations<String, String> valueOperations = Mockito.mock(ValueOperations.class);
-        Mockito.when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        Mockito.when(redisTemplate.opsForValue())
+                .thenThrow(new RedisConnectionFailureException("Redis no disponible"));
+        Mockito.when(redisTemplate.delete(Mockito.anyString()))
+                .thenThrow(new RedisConnectionFailureException("Redis no disponible"));
     }
 
     @Test

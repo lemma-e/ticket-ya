@@ -18,35 +18,6 @@ public class TicketController {
     @Autowired
     private TicketService ticketService;
 
-    /**
-     * Emitir un ticket
-     * Validar la reserva antes de guardar
-     */
-    // Ruta anterior deshabilitada para evitar comprar sin validar precio ni limite
-    // El endpoint /ticket/emitir ahora esta en CompraController
-    @Deprecated
-    public ResponseEntity<?> emitir(@RequestBody TicketEntity ticket) {
-        try {
-            // 1) Emitir el ticket
-            TicketEntity nuevoTicket = ticketService.emitirTicket(ticket);
-            // 2) Devolver el ticket creado
-            return ResponseEntity.status(HttpStatus.CREATED).body(nuevoTicket);
-        } catch (IllegalArgumentException e) {
-            // 3) Informar datos invalidos
-            return ResponseEntity.badRequest().body(e.getMessage());
-        } catch (org.springframework.web.client.HttpClientErrorException e) {
-            // 4) Informar reserva invalida
-            return ResponseEntity.status(HttpStatus.CONFLICT).body("Operacion rechazada por Lugar: " + e.getResponseBodyAsString());
-        } catch (org.springframework.web.client.ResourceAccessException e) {
-            // 5) Informar error de conexion con Lugar
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body("No se pudo conectar con MicroServicioLugar");
-        }
-        catch (IllegalStateException e) {
-            // Informar si el pago fue rechazado
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
-        }
-    }
-
     @GetMapping("/clientes/{idCliente}")
     @PreAuthorize("hasRole('ADMINISTRADOR') or (hasRole('CLIENTE') and #idCliente == authentication.name)")
     public ResponseEntity<?> obtenerPorCliente(@PathVariable String idCliente) {
