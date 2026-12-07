@@ -1,3 +1,4 @@
+import java.math.BigDecimal;
 import com.microserviciolugar.entity.AsientoEntity;
 import com.microserviciolugar.entity.SectorEntity;
 import com.microserviciolugar.repository.AsientoRepository;
@@ -127,16 +128,16 @@ class LugarReglasTest {
     void devuelvePrecioOficialDelSector() {
         SectorEntity s = new SectorEntity();
         s.setIdEvento("evento-1");
-        s.setPrecio(12000.0);
+        s.setPrecio(new BigDecimal("12000.00"));
         when(sectorRepository.findById(5L)).thenReturn(Optional.of(s));
-        assertEquals(12000.0,lugarService.obtenerPrecioSector(5L,"evento-1"));
+        assertEquals(new BigDecimal("12000.00"),lugarService.obtenerPrecioSector(5L,"evento-1"));
     }
 
     @Test
     void noUsarPrecioDeOtroEvento() {
         SectorEntity s = new SectorEntity();
         s.setIdEvento("evento-1");
-        s.setPrecio(12000.0);
+        s.setPrecio(new BigDecimal("12000.00"));
         when(sectorRepository.findById(5L)).thenReturn(Optional.of(s));
         assertThrows(IllegalArgumentException.class, () -> lugarService.obtenerPrecioSector(5L,"evento-2"));
     }

@@ -2,6 +2,7 @@ package com.microserviciolugar.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import java.math.BigDecimal;
 import lombok.NoArgsConstructor;
 
 @Data
@@ -13,6 +14,6 @@ public class SectorPublicoDTO {
     private String idEvento;
     private String nombre;
     private String tipo;
-    private Double precio;
+    private BigDecimal precio;
     private long capacidad;
 }

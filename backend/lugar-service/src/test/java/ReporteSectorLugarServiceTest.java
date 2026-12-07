@@ -1,3 +1,4 @@
+import java.math.BigDecimal;
 import com.microserviciolugar.dto.ReporteSectorLugarDTO;
 import com.microserviciolugar.dto.SectorPublicoDTO;
 import com.microserviciolugar.entity.LugarEntity;
@@ -73,7 +74,7 @@ class ReporteSectorLugarServiceTest {
         numerado.setIdEvento("evento-1");
         numerado.setNombre("Platea Norte");
         numerado.setTipo("NUMERADO");
-        numerado.setPrecio(15000.0);
+        numerado.setPrecio(new BigDecimal("15000.00"));
 
         SectorEntity general = new SectorEntity();
         general.setId(11L);
@@ -82,7 +83,7 @@ class ReporteSectorLugarServiceTest {
         general.setNombre("Campo");
         general.setTipo("NO_NUMERADO");
         general.setCupos(300);
-        general.setPrecio(9000.0);
+        general.setPrecio(new BigDecimal("9000.00"));
 
         when(sectorRepository.findByIdEvento("evento-1")).thenReturn(
                 new java.util.ArrayList<>(List.of(general, numerado)));
@@ -97,7 +98,7 @@ class ReporteSectorLugarServiceTest {
         assertEquals(10L, resultado.get(0).getIdSector());
         assertEquals(7L, resultado.get(0).getIdLugar());
         assertEquals("evento-1", resultado.get(0).getIdEvento());
-        assertEquals(15000.0, resultado.get(0).getPrecio());
+        assertEquals(new BigDecimal("15000.00"), resultado.get(0).getPrecio());
         assertEquals(40L, resultado.get(0).getCapacidad());
         assertEquals(300L, resultado.get(1).getCapacidad());
     }

@@ -5,6 +5,7 @@ import com.microservicioticket.Repository.TicketRepository;
 import com.microservicioticket.dto.CompraRequest;
 import com.microservicioticket.dto.CompraResponse;
 import com.microservicioticket.dto.CompraGeneralRequest;
+import com.microservicioticket.dto.PrecioSectorResponse;
 import com.microservicioticket.entity.CompraEntity;
 import com.microservicioticket.entity.TicketEntity;
 import jakarta.persistence.EntityManager;
@@ -18,6 +19,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -55,235 +57,165 @@ public class CompraService {
     @Value("${ticketya.compra.max-entradas:4}")
     private int maxEntradas;
 
-    /**
-     * Comprar uno o varios asientos numerados
-     * Consultar precio y reservas antes de solicitar el pago
-     */
+    /** Comprar uno o varios asientos numerados. */
     @Transactional
     public CompraResponse comprar(CompraRequest request) {
-        // 1) Verificar los datos de la compra
         validarDatos(request);
+        bloquearCompra(request.getIdCliente(), request.getIdEvento());
 
-        List<Long> ids = request.getIdsAsientos();
-        String idCliente = request.getIdCliente();
-        String idEvento = request.getIdEvento();
-        Long idSector = request.getIdSector();
+        return comprarComun(new DatosCompra(
+                request.getIdCliente(), request.getIdEvento(), request.getIdSector(),
+                null, request.getIdsAsientos(), request.getIdsAsientos().size(),
+                request.getMedioPago(), claveNumerada(request), huellaNumerada(request)));
+    }
 
-        // Punto 5: serializar compras del mismo cliente y evento usando PostgreSQL
-        // Funciona aunque existan varias instancias del microservicio
-        // Misma cerradura que usa la cancelacion. Hasta que termine este COMMIT
-        // el administrador no puede cerrar el evento ni comenzar reintegros.
+    /** Comprar entradas de un sector NO_NUMERADO. */
+    @Transactional
+    public CompraResponse comprarGeneral(CompraGeneralRequest request) {
+        validarDatosGeneral(request);
+        bloquearCompra(request.getIdCliente(), request.getIdEvento());
+
+        return comprarComun(new DatosCompra(
+                request.getIdCliente(), request.getIdEvento(), request.getIdSector(),
+                request.getIdReserva(), List.of(), request.getCantidad(),
+                request.getMedioPago(), claveGeneral(request), huellaGeneral(request)));
+    }
+
+    private record DatosCompra(String idCliente, String idEvento, Long idSector,
+                               Long idReserva, List<Long> asientos, int cantidad,
+                               String medioPago, String clave, String huella) {
+        boolean general() {
+            return idReserva != null;
+        }
+    }
+
+    private void bloquearCompra(String idCliente, String idEvento) {
+        // Mismo orden que la cancelacion. Los locks duran hasta el commit.
         bloqueoVentaEventoService.bloquearOperacion(idEvento);
         bloquearComprasClienteEvento(idCliente, idEvento);
-        String huella = huellaNumerada(request);
-        String clave = claveNumerada(request);
-        CompraEntity anterior = compraRepository.findByClaveIdempotencia(clave).orElse(null);
+    }
+
+    private CompraResponse comprarComun(DatosCompra datos) {
+        CompraEntity anterior = compraRepository.findByClaveIdempotencia(datos.clave()).orElse(null);
         if (anterior != null) {
-            verificarReintento(anterior, huella);
-            if (bloqueoVentaEventoService.estaBloqueado(idEvento) &&
+            verificarReintento(anterior, datos.huella());
+            if (bloqueoVentaEventoService.estaBloqueado(datos.idEvento()) &&
                     "PENDIENTE_CONFIRMACION".equals(anterior.getEstado())) {
                 throw new IllegalStateException("Evento cancelado, compra pendiente de revision");
             }
             return reintentarCompra(anterior);
         }
-        if (bloqueoVentaEventoService.estaBloqueado(idEvento)) {
+        if (bloqueoVentaEventoService.estaBloqueado(datos.idEvento())) {
             throw new IllegalStateException("El evento no admite nuevas compras");
         }
 
-        // 2) Comprobar que el evento esta publicado
-        String urlEvento = URL_EVENTO + "/evento/" + idEvento;
-        Map<String, Object> evento = restTemplate.getForObject(urlEvento, Map.class);
-        if (evento == null || !"PUBLICADO".equals(evento.get("estado"))) {
-            throw new IllegalStateException("El evento no esta publicado");
-        }
-        colaService.validarTurno(idEvento, idCliente, String.valueOf(evento.get("demanda")));
-
-        // 3) Verificar que el cliente no supere el limite
-        long activos = ticketRepository.contarActivos(idCliente, idEvento);
-        if (activos + ids.size() > maxEntradas) {
-            throw new IllegalStateException("Limite de entradas por cliente y evento superado");
+        validarEventoYLimite(datos);
+        BigDecimal precio = consultarPrecio(datos);
+        BigDecimal total;
+        try {
+            total = ImporteMonetario.positivo(precio.multiply(BigDecimal.valueOf(datos.cantidad())));
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalStateException("Total de la compra no valido", ex);
         }
 
-        // 4) Consultar el precio oficial de Lugar
-        String urlPrecio = UriComponentsBuilder
-                .fromHttpUrl(URL_LUGAR + "/lugares/interno/sectores/" + idSector + "/precio")
-                .queryParam("idEvento", idEvento).toUriString();
-        Map<String, Object> datosPrecio = restTemplate.getForObject(urlPrecio, Map.class);
-        if (datosPrecio == null || !(datosPrecio.get("precio") instanceof Number)) {
-            throw new IllegalStateException("No se pudo consultar el precio del sector");
-        }
-        Double precioUnitario = ((Number) datosPrecio.get("precio")).doubleValue();
-        if (!Double.isFinite(precioUnitario) || precioUnitario <= 0) {
-            throw new IllegalStateException("Precio del sector no valido");
-        }
-
-        // 5) Validar que el cliente tenga reservados todos los asientos
-        for (Long idAsiento : ids) {
-            Map<String, Object> datosReserva = Map.of(
-                    "idAsiento", idAsiento,
-                    "idCliente", idCliente,
-                    "idSector", idSector,
-                    "idEvento", idEvento);
-            restTemplate.postForEntity(
-                    URL_LUGAR + "/lugares/interno/reservas/validar",
-                    datosReserva, String.class);
-        }
-
-        // 6) Calcular el total desde el precio oficial
-        Double total = Math.round(precioUnitario * ids.size() * 100.0) / 100.0;
-
-        // 7) Simular el pago de la compra
-        boolean aprobado = pagoMockService.procesarPago(idCliente, total);
-        if (!aprobado) {
-            // Rechazar el pago y liberar las reservas del cliente
-            cancelarReservas(ids, idCliente);
+        validarReservas(datos);
+        if (!pagoMockService.procesarPago(datos.idCliente(), total)) {
+            if (datos.general()) {
+                cancelarReservaGeneral(datos.idReserva(), datos.idSector(), datos.idCliente());
+            } else {
+                cancelarReservas(datos.asientos(), datos.idCliente());
+            }
             throw new IllegalStateException("El pago fue rechazado");
         }
 
-        // 8) Registrar la compra y el medio de pago
+        CompraEntity compra = guardarCompra(datos, total);
+        List<TicketEntity> tickets = guardarTickets(datos, compra, precio);
+        // Mantener las confirmaciones y su recuperacion sin un segundo pago.
+        return datos.general() ? completarCompraGeneral(compra, tickets)
+                : completarCompraNumerada(compra, tickets);
+    }
+
+    private void validarEventoYLimite(DatosCompra datos) {
+        Map<String, Object> evento = restTemplate.getForObject(
+                URL_EVENTO + "/evento/" + datos.idEvento(), Map.class);
+        if (evento == null || !"PUBLICADO".equals(evento.get("estado"))) {
+            throw new IllegalStateException("El evento no esta publicado");
+        }
+        colaService.validarTurno(datos.idEvento(), datos.idCliente(), String.valueOf(evento.get("demanda")));
+
+        long activos = ticketRepository.contarActivos(datos.idCliente(), datos.idEvento());
+        if (activos + datos.cantidad() > maxEntradas) {
+            throw new IllegalStateException("Limite de entradas por cliente y evento superado");
+        }
+    }
+
+    private BigDecimal consultarPrecio(DatosCompra datos) {
+        String urlPrecio = UriComponentsBuilder
+                .fromHttpUrl(URL_LUGAR + "/lugares/interno/sectores/" + datos.idSector() + "/precio")
+                .queryParam("idEvento", datos.idEvento()).toUriString();
+        PrecioSectorResponse respuesta = restTemplate.getForObject(urlPrecio, PrecioSectorResponse.class);
+        if (respuesta == null || respuesta.getPrecio() == null) {
+            throw new IllegalStateException(datos.general()
+                    ? "No se pudo consultar el precio general"
+                    : "No se pudo consultar el precio del sector");
+        }
+        try {
+            return ImporteMonetario.positivo(respuesta.getPrecio());
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalStateException("Precio del sector no valido", ex);
+        }
+    }
+
+    private void validarReservas(DatosCompra datos) {
+        if (datos.general()) {
+            restTemplate.postForEntity(
+                    URL_LUGAR + "/lugares/interno/sectores/generales/reservas/validar",
+                    Map.of("idSector", datos.idSector(), "idReserva", datos.idReserva(),
+                           "idCliente", datos.idCliente(), "idEvento", datos.idEvento(),
+                           "cantidad", datos.cantidad()), String.class);
+        } else {
+            for (Long idAsiento : datos.asientos()) {
+                restTemplate.postForEntity(URL_LUGAR + "/lugares/interno/reservas/validar",
+                        Map.of("idAsiento", idAsiento, "idCliente", datos.idCliente(),
+                               "idSector", datos.idSector(), "idEvento", datos.idEvento()),
+                        String.class);
+            }
+        }
+    }
+
+    private CompraEntity guardarCompra(DatosCompra datos, BigDecimal total) {
         CompraEntity compra = new CompraEntity();
-        compra.setClaveIdempotencia(clave);
-        compra.setHuellaSolicitud(huella);
-        compra.setIdCliente(idCliente);
-        compra.setIdEvento(idEvento);
-        compra.setIdSector(idSector);
-        compra.setCantidadEntradas(ids.size());
+        compra.setClaveIdempotencia(datos.clave());
+        compra.setHuellaSolicitud(datos.huella());
+        compra.setIdCliente(datos.idCliente());
+        compra.setIdEvento(datos.idEvento());
+        compra.setIdSector(datos.idSector());
+        compra.setIdReservaGeneral(datos.idReserva());
+        compra.setCantidadEntradas(datos.cantidad());
         compra.setTotal(total);
-        compra.setMedioPago(request.getMedioPago().toUpperCase());
+        compra.setMedioPago(datos.medioPago().toUpperCase());
         compra.setEstado("PENDIENTE_CONFIRMACION");
         compra.setFechaCompra(Instant.now());
-        compra = compraRepository.saveAndFlush(compra);
+        return compraRepository.saveAndFlush(compra);
+    }
 
-        // 9) Generar un ticket con QR unico por cada asiento
+    private List<TicketEntity> guardarTickets(DatosCompra datos, CompraEntity compra, BigDecimal precio) {
         List<TicketEntity> tickets = new ArrayList<>();
-        for (Long idAsiento : ids) {
+        for (int i = 0; i < datos.cantidad(); i++) {
             TicketEntity ticket = new TicketEntity();
             ticket.setIdCompra(compra.getId());
-            ticket.setIdCliente(idCliente);
-            ticket.setIdEvento(idEvento);
-            ticket.setIdSector(idSector);
-            ticket.setIdAsiento(idAsiento);
-            ticket.setPrecio(precioUnitario);
+            ticket.setIdCliente(datos.idCliente());
+            ticket.setIdEvento(datos.idEvento());
+            ticket.setIdSector(datos.idSector());
+            ticket.setIdAsiento(datos.general() ? null : datos.asientos().get(i));
+            ticket.setIdReservaGeneral(datos.idReserva());
+            ticket.setPrecio(precio);
             ticket.setQrCode("TICKETYA-" + UUID.randomUUID().toString().toUpperCase());
             ticket.setEstadoDevolucion("SIN_SOLICITUD");
             ticket.setUsado(false);
             tickets.add(ticketRepository.saveAndFlush(ticket));
         }
-
-        // 10) Confirmar los asientos. Un error de red deja PENDIENTE
-        // en lugar de borrar tickets que Lugar pudo haber vendido
-        return completarCompraNumerada(compra, tickets);
-    }
-
-    /**
-     * Comprar entradas de un sector NO_NUMERADO
-     * El stock se confirma en Lugar con bloqueo del sector
-     */
-    @Transactional
-    public CompraResponse comprarGeneral(CompraGeneralRequest request) {
-        validarDatosGeneral(request);
-
-        String idCliente = request.getIdCliente();
-        String idEvento = request.getIdEvento();
-        Long idSector = request.getIdSector();
-        Long idReserva = request.getIdReserva();
-        int cantidad = request.getCantidad();
-
-        bloqueoVentaEventoService.bloquearOperacion(idEvento);
-        bloquearComprasClienteEvento(idCliente, idEvento);
-        String huella = huellaGeneral(request);
-        String clave = claveGeneral(request);
-        CompraEntity anterior = compraRepository.findByClaveIdempotencia(clave).orElse(null);
-        if (anterior != null) {
-            verificarReintento(anterior, huella);
-            if (bloqueoVentaEventoService.estaBloqueado(idEvento) &&
-                    "PENDIENTE_CONFIRMACION".equals(anterior.getEstado())) {
-                throw new IllegalStateException("Evento cancelado, compra pendiente de revision");
-            }
-            return reintentarCompra(anterior);
-        }
-        if (bloqueoVentaEventoService.estaBloqueado(idEvento)) {
-            throw new IllegalStateException("El evento no admite nuevas compras");
-        }
-
-        // 1) Comprobar que el evento esta publicado
-        Map<String, Object> evento = restTemplate.getForObject(
-                URL_EVENTO + "/evento/" + idEvento, Map.class);
-        if (evento == null || !"PUBLICADO".equals(evento.get("estado"))) {
-            throw new IllegalStateException("El evento no esta publicado");
-        }
-        colaService.validarTurno(idEvento, idCliente, String.valueOf(evento.get("demanda")));
-
-        // 2) Verificar el limite de entradas del cliente
-        long activos = ticketRepository.contarActivos(idCliente, idEvento);
-        if (activos + cantidad > maxEntradas) {
-            throw new IllegalStateException("Limite de entradas por cliente y evento superado");
-        }
-
-        // 3) Consultar precio desde Lugar, nunca desde el cliente
-        String urlPrecio = UriComponentsBuilder.fromHttpUrl(
-                URL_LUGAR + "/lugares/interno/sectores/" + idSector + "/precio")
-                .queryParam("idEvento", idEvento).toUriString();
-        Map<String, Object> datosPrecio = restTemplate.getForObject(urlPrecio, Map.class);
-        if (datosPrecio == null || !(datosPrecio.get("precio") instanceof Number)) {
-            throw new IllegalStateException("No se pudo consultar el precio general");
-        }
-        double precioUnitario = ((Number) datosPrecio.get("precio")).doubleValue();
-        if (!Double.isFinite(precioUnitario) || precioUnitario <= 0) {
-            throw new IllegalStateException("Precio del sector no valido");
-        }
-
-        // 4) Comprobar la reserva general de este cliente
-        Map<String, Object> datosReserva = Map.of(
-                "idSector", idSector, "idReserva", idReserva,
-                "idCliente", idCliente, "idEvento", idEvento, "cantidad", cantidad);
-        restTemplate.postForEntity(
-                URL_LUGAR + "/lugares/interno/sectores/generales/reservas/validar",
-                datosReserva, String.class);
-
-        double total = Math.round(precioUnitario * cantidad * 100.0) / 100.0;
-
-        // 5) Simular el pago y cancelar la reserva si fue rechazado
-        boolean aprobado = pagoMockService.procesarPago(idCliente, total);
-        if (!aprobado) {
-            cancelarReservaGeneral(idReserva, idSector, idCliente);
-            throw new IllegalStateException("El pago fue rechazado");
-        }
-
-        // 6) Guardar la compra y un QR por cada entrada general
-        CompraEntity compra = new CompraEntity();
-        compra.setClaveIdempotencia(clave);
-        compra.setHuellaSolicitud(huella);
-        compra.setIdCliente(idCliente);
-        compra.setIdEvento(idEvento);
-        compra.setIdSector(idSector);
-        compra.setIdReservaGeneral(idReserva);
-        compra.setCantidadEntradas(cantidad);
-        compra.setTotal(total);
-        compra.setMedioPago(request.getMedioPago().toUpperCase());
-        compra.setEstado("PENDIENTE_CONFIRMACION");
-        compra.setFechaCompra(Instant.now());
-        compra = compraRepository.saveAndFlush(compra);
-
-        List<TicketEntity> tickets = new ArrayList<>();
-        for (int i = 0; i < cantidad; i++) {
-            TicketEntity ticket = new TicketEntity();
-            ticket.setIdCompra(compra.getId());
-            ticket.setIdCliente(idCliente);
-            ticket.setIdEvento(idEvento);
-            ticket.setIdSector(idSector);
-            ticket.setIdAsiento(null);
-            ticket.setIdReservaGeneral(idReserva);
-            ticket.setPrecio(precioUnitario);
-            ticket.setQrCode("TICKETYA-" + UUID.randomUUID().toString().toUpperCase());
-            ticket.setEstadoDevolucion("SIN_SOLICITUD");
-            ticket.setUsado(false);
-            ticket = ticketRepository.saveAndFlush(ticket);
-            tickets.add(ticket);
-        }
-
-        // 7) Confirmar los cupos en Lugar con los mismos IDs en cada reintento
-        return completarCompraGeneral(compra, tickets);
+        return tickets;
     }
 
     /**
@@ -450,19 +382,13 @@ public class CompraService {
     }
 
     private void validarDatosGeneral(CompraGeneralRequest request) {
-        if (request == null || request.getIdCliente() == null ||
-                request.getIdCliente().isBlank() || request.getIdEvento() == null ||
-                request.getIdEvento().isBlank() || request.getIdSector() == null ||
+        if (request == null || !datosBasicosValidos(request.getIdCliente(), request.getIdEvento(),
+                request.getIdSector(), request.getMedioPago()) ||
                 request.getIdReserva() == null || request.getCantidad() == null ||
-                request.getCantidad() <= 0 || request.getCantidad() > maxEntradas ||
-                request.getMedioPago() == null || request.getMedioPago().isBlank()) {
+                request.getCantidad() <= 0 || request.getCantidad() > maxEntradas) {
             throw new IllegalArgumentException("Datos de la compra general no validos");
         }
-        String medio = request.getMedioPago().toUpperCase();
-        if (!"TARJETA".equals(medio) && !"TRANSFERENCIA".equals(medio)
-                && !"BILLETERA_VIRTUAL".equals(medio)) {
-            throw new IllegalArgumentException("Medio de pago no valido");
-        }
+        validarMedioPago(request.getMedioPago());
     }
 
     private void cancelarReservaGeneral(Long idReserva, Long idSector, String idCliente) {
@@ -486,8 +412,7 @@ public class CompraService {
         CompraEntity compra = compraRepository.findById(idCompra)
                 .orElseThrow(() -> new IllegalArgumentException("Compra no encontrada"));
         List<TicketEntity> tickets = ticketRepository.findByIdCompra(idCompra);
-        return new CompraResponse(compra.getId(), compra.getEstado(),
-                compra.getMedioPago(), compra.getTotal(), tickets);
+        return respuesta(compra, tickets);
     }
 
     /**
@@ -495,11 +420,9 @@ public class CompraService {
      * El usuario no puede enviar precio ni tickets creados
      */
     private void validarDatos(CompraRequest request) {
-        if (request == null || request.getIdCliente() == null ||
-                request.getIdCliente().isBlank() || request.getIdEvento() == null ||
-                request.getIdEvento().isBlank() || request.getIdSector() == null ||
-                request.getIdsAsientos() == null || request.getIdsAsientos().isEmpty() ||
-                request.getMedioPago() == null || request.getMedioPago().isBlank()) {
+        if (request == null || !datosBasicosValidos(request.getIdCliente(), request.getIdEvento(),
+                request.getIdSector(), request.getMedioPago()) ||
+                request.getIdsAsientos() == null || request.getIdsAsientos().isEmpty()) {
             throw new IllegalArgumentException("Datos de la compra incompletos");
         }
         List<Long> ids = request.getIdsAsientos();
@@ -510,7 +433,18 @@ public class CompraService {
         if (unicos.size() != ids.size() || ids.stream().anyMatch(id -> id == null || id <= 0)) {
             throw new IllegalArgumentException("Asientos repetidos o invalidos");
         }
-        String medio = request.getMedioPago().toUpperCase();
+        validarMedioPago(request.getMedioPago());
+    }
+
+    private boolean datosBasicosValidos(String idCliente, String idEvento, Long idSector,
+                                        String medioPago) {
+        return idCliente != null && !idCliente.isBlank() &&
+                idEvento != null && !idEvento.isBlank() && idSector != null &&
+                medioPago != null && !medioPago.isBlank();
+    }
+
+    private void validarMedioPago(String medioPago) {
+        String medio = medioPago.toUpperCase();
         if (!"TARJETA".equals(medio) && !"TRANSFERENCIA".equals(medio)
                 && !"BILLETERA_VIRTUAL".equals(medio)) {
             throw new IllegalArgumentException("Medio de pago no valido");

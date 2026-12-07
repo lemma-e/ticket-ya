@@ -1,3 +1,4 @@
+import java.math.BigDecimal;
 import com.microservicioticket.Repository.TicketRepository;
 import com.microservicioticket.entity.TicketEntity;
 import com.microservicioticket.service.PagoMockService;
@@ -53,7 +54,7 @@ public class TicketServiceTest {
         ticket.setIdSector(2L);
         ticket.setIdCliente("cliente1");
         ticket.setIdEvento("evento-prueba");
-        ticket.setPrecio(15000.0);
+        ticket.setPrecio(new BigDecimal("15000.00"));
         ticket.setEstadoDevolucion("SIN_SOLICITUD");
         return ticket;
     }
@@ -87,7 +88,7 @@ public class TicketServiceTest {
         ticket.setIdEvento(null);
         assertThrows(IllegalArgumentException.class, () -> ticketService.emitirTicket(ticket));
         ticket.setIdEvento("evento-prueba");
-        ticket.setPrecio(0.0);
+        ticket.setPrecio(new BigDecimal("0.00"));
         assertThrows(IllegalArgumentException.class, () -> ticketService.emitirTicket(ticket));
         verifyNoInteractions(ticketRepository, restTemplate, pagoMockService);
     }
@@ -114,7 +115,7 @@ public class TicketServiceTest {
 
     @Test
     public void testEmision_PagoRechazado() {
-        when(pagoMockService.procesarPago("cliente1", 15000.0)).thenReturn(false);
+        when(pagoMockService.procesarPago("cliente1", new BigDecimal("15000.00"))).thenReturn(false);
         IllegalStateException error = assertThrows(IllegalStateException.class,
                 () -> ticketService.emitirTicket(ticketDePrueba()));
         assertEquals("El pago fue rechazado", error.getMessage());
@@ -124,7 +125,7 @@ public class TicketServiceTest {
 
     @Test
     public void testEmision_ErrorEnPago() {
-        when(pagoMockService.procesarPago("cliente1", 15000.0))
+        when(pagoMockService.procesarPago("cliente1", new BigDecimal("15000.00")))
                 .thenThrow(new RuntimeException("Error pasarela"));
         assertThrows(RuntimeException.class,
                 () -> ticketService.emitirTicket(ticketDePrueba()));
@@ -133,7 +134,7 @@ public class TicketServiceTest {
 
     @Test
     public void testEmision_PagoAprobado() {
-        when(pagoMockService.procesarPago("cliente1", 15000.0)).thenReturn(true);
+        when(pagoMockService.procesarPago("cliente1", new BigDecimal("15000.00"))).thenReturn(true);
         simularGuardadoDeEmision();
 
         TicketEntity resultado = ticketService.emitirTicket(ticketDePrueba());
@@ -149,7 +150,7 @@ public class TicketServiceTest {
 
     @Test
     public void testEmision_ErrorAlGuardar() {
-        when(pagoMockService.procesarPago("cliente1", 15000.0)).thenReturn(true);
+        when(pagoMockService.procesarPago("cliente1", new BigDecimal("15000.00"))).thenReturn(true);
         when(ticketRepository.saveAndFlush(any(TicketEntity.class)))
                 .thenThrow(new RuntimeException("Error PostgreSQL"));
 
@@ -162,7 +163,7 @@ public class TicketServiceTest {
     @Test
     public void testEmision_ConfirmacionRechazada() {
         // 1) Simular el pago aprobado
-        when(pagoMockService.procesarPago("cliente1", 15000.0))
+        when(pagoMockService.procesarPago("cliente1", new BigDecimal("15000.00")))
                 .thenReturn(true);
         // 2) Simular el guardado del ticket
         simularGuardadoDeEmision();
@@ -332,7 +333,7 @@ public class TicketServiceTest {
         TicketEntity ticket = ticketDePrueba();
         ticket.setEstadoDevolucion("APROBADA_PENDIENTE_REINTEGRO");
         when(ticketRepository.findByIdParaRevision(10L)).thenReturn(Optional.of(ticket));
-        when(pagoMockService.solicitarReintegro(10L, 15000.0)).thenReturn(false);
+        when(pagoMockService.solicitarReintegro(10L, new BigDecimal("15000.00"))).thenReturn(false);
 
         assertThrows(RuntimeException.class, () -> ticketService.procesarReintegro(10L));
         assertEquals("APROBADA_PENDIENTE_REINTEGRO", ticket.getEstadoDevolucion());
@@ -344,7 +345,7 @@ public class TicketServiceTest {
         TicketEntity ticket = ticketDePrueba();
         ticket.setEstadoDevolucion("APROBADA_PENDIENTE_REINTEGRO");
         when(ticketRepository.findByIdParaRevision(10L)).thenReturn(Optional.of(ticket));
-        when(pagoMockService.solicitarReintegro(10L, 15000.0)).thenReturn(true);
+        when(pagoMockService.solicitarReintegro(10L, new BigDecimal("15000.00"))).thenReturn(true);
         when(ticketRepository.save(ticket)).thenReturn(ticket);
 
         TicketEntity resultado = ticketService.procesarReintegro(10L);

@@ -896,7 +896,8 @@ components:
           nullable: true
         precio: &id003
           type: number
-          format: double
+          multipleOf: 0.01
+          description: Importe decimal exacto con hasta dos decimales
         qrCode: *id001
         usado:
           type: boolean
@@ -1044,13 +1045,13 @@ components:
                 format: double
               recaudacionBruta:
                 type: number
-                format: double
+                multipleOf: 0.01
               reintegrosRealizados:
                 type: number
-                format: double
+                multipleOf: 0.01
               recaudacionNeta:
                 type: number
-                format: double
+                multipleOf: 0.01
         capacidadTotal:
           type: integer
         entradasVendidas:
@@ -1064,10 +1065,10 @@ components:
           format: double
         recaudacionBruta:
           type: number
-          format: double
+          multipleOf: 0.01
         reintegrosRealizados:
           type: number
-          format: double
+          multipleOf: 0.01
         recaudacionNeta:
           type: number
-          format: double
+          multipleOf: 0.01

@@ -50,8 +50,13 @@ public class TicketService {
                 ticket.getIdEvento() == null ||
                 ticket.getIdEvento().isBlank() ||
                 ticket.getPrecio() == null ||
-                ticket.getPrecio() <= 0) {
+                ticket.getPrecio().signum() <= 0) {
             throw new IllegalArgumentException("Datos del ticket incompletos");
+        }
+        try {
+            ticket.setPrecio(ImporteMonetario.positivo(ticket.getPrecio()));
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Datos del ticket incompletos", ex);
         }
         // 2) Preparar los datos de la reserva
         Map<String, Object> datosReserva = Map.of(

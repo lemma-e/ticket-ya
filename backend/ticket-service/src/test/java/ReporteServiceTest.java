@@ -48,14 +48,14 @@ class ReporteServiceTest {
                 });
     }
 
-    private TicketEntity ticket(long id, long compra, String devolucion, double precio) {
+    private TicketEntity ticket(long id, long compra, String devolucion, long precio) {
         TicketEntity t = new TicketEntity();
         t.setId(id);
         t.setIdCompra(compra);
         t.setIdEvento("evento-1");
         t.setIdSector(1L);
         t.setEstadoDevolucion(devolucion);
-        t.setPrecio(precio);
+        t.setPrecio(BigDecimal.valueOf(precio).setScale(2));
         return t;
     }
 
@@ -122,4 +122,21 @@ class ReporteServiceTest {
         assertThrows(IllegalStateException.class,
                 () -> service.reportePorEvento("evento-1", "organizador-1"));
     }
+    @Test
+    void sumaYReintegraCentavosExactos() {
+        configurarServicios();
+        TicketEntity t1 = ticket(1, 10, "SIN_SOLICITUD", 1);
+        t1.setPrecio(new BigDecimal("0.10"));
+        TicketEntity t2 = ticket(2, 10, "DEVUELTA", 1);
+        t2.setPrecio(new BigDecimal("0.20"));
+        when(ticketRepository.findByIdEventoOrderByIdAsc("evento-1")).thenReturn(List.of(t1, t2));
+        when(compraRepository.findAllById(any())).thenReturn(List.of(compra(10, "CONFIRMADA")));
+
+        ReporteEventoDTO reporte = service.reportePorEvento("evento-1", "organizador-1");
+
+        assertEquals(new BigDecimal("0.30"), reporte.getRecaudacionBruta());
+        assertEquals(new BigDecimal("0.20"), reporte.getReintegrosRealizados());
+        assertEquals(new BigDecimal("0.10"), reporte.getRecaudacionNeta());
+    }
+
 }

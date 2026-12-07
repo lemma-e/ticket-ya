@@ -555,9 +555,10 @@ paths:
             application/json:
               schema:
                 type: object
-                additionalProperties: &id003
+                additionalProperties: &importeDecimal
                   type: number
-                  format: double
+                  multipleOf: 0.01
+                  description: Importe decimal exacto con hasta dos decimales
               example:
                 evento-01: 9000.0
                 evento-02: 12000.0
@@ -814,7 +815,9 @@ components:
         nombre: *id002
         direccion: *id002
         ciudad: *id002
-        latitud: *id003
+        latitud: &id003
+          type: number
+          format: double
         longitud: *id003
       example:
         id: 1
@@ -835,7 +838,7 @@ components:
           enum:
           - NUMERADO
           - NO_NUMERADO
-        precio: *id003
+        precio: *importeDecimal
         capacidad:
           type: integer
           format: int64
@@ -865,7 +868,7 @@ components:
         cupos: &id004
           type: integer
           format: int32
-        precio: *id003
+        precio: *importeDecimal
         cuposReservados: *id004
         cuposVendidos: *id004
       example:
@@ -1063,7 +1066,7 @@ components:
       properties:
         idSector: *id001
         idEvento: *id002
-        precio: *id003
+        precio: *importeDecimal
       example:
         idSector: 3
         idEvento: evento-01
