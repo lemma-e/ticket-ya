@@ -1,20 +1,31 @@
+import com.microServicioEvento.config.RedisCacheConfig;
 import com.microServicioEvento.service.EventoCacheVersion;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.redis.cache.RedisCacheConfiguration;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.cache.autoconfigure.CacheAutoConfiguration;
+import org.springframework.cache.Cache;
+import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 
-import java.time.Duration;
+import org.springframework.data.redis.core.StringRedisTemplate;
+
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class EventoCacheVersionRedisIT {
-    private LettuceConnectionFactory conexionA;
-    private LettuceConnectionFactory conexionB;
+    private AnnotationConfigApplicationContext contextoA;
+    private AnnotationConfigApplicationContext contextoB;
+    private String prefijo;
     private RedisCacheManager managerA;
     private RedisCacheManager managerB;
     private EventoCacheVersion versionA;
@@ -23,28 +34,42 @@ class EventoCacheVersionRedisIT {
     @BeforeEach
     void conectar() {
         int puerto = Integer.getInteger("ticketya.cache-test.port", 6380);
-        String prefijo = "ticketya-cache-it:" + UUID.randomUUID() + ":";
+        prefijo = "ticketya-cache-it:" + UUID.randomUUID() + ":";
 
-        conexionA = new LettuceConnectionFactory("127.0.0.1", puerto);
-        conexionA.afterPropertiesSet();
-        conexionB = new LettuceConnectionFactory("127.0.0.1", puerto);
-        conexionB.afterPropertiesSet();
-
-        managerA = manager(conexionA, prefijo);
-        managerB = manager(conexionB, prefijo);
+        contextoA = contexto(puerto);
+        contextoB = contexto(puerto);
+        managerA = contextoA.getBean(RedisCacheManager.class);
+        managerB = contextoB.getBean(RedisCacheManager.class);
         versionA = new EventoCacheVersion(managerA);
         versionB = new EventoCacheVersion(managerB);
     }
 
-    private RedisCacheManager manager(LettuceConnectionFactory conexion, String prefijo) {
-        RedisCacheManager manager = RedisCacheManager.builder(conexion)
-                .cacheDefaults(RedisCacheConfiguration.defaultCacheConfig()
-                        .entryTtl(Duration.ofMinutes(5))
-                        .disableCachingNullValues()
-                        .prefixCacheNameWith(prefijo))
-                .build();
-        manager.afterPropertiesSet();
-        return manager;
+    private AnnotationConfigApplicationContext contexto(int puerto) {
+        AnnotationConfigApplicationContext contexto = new AnnotationConfigApplicationContext();
+        contexto.getEnvironment().getPropertySources().addFirst(new MapPropertySource(
+                "redis-it", Map.of(
+                        "spring.cache.type", "redis",
+                        "spring.cache.redis.time-to-live", "5m",
+                        "spring.cache.redis.cache-null-values", "false",
+                        "spring.cache.redis.key-prefix", prefijo,
+                        "spring.cache.redis.use-key-prefix", "true")));
+        contexto.registerBean(LettuceConnectionFactory.class,
+                () -> new LettuceConnectionFactory("127.0.0.1", puerto));
+        contexto.register(Config.class);
+        try {
+            contexto.refresh();
+            return contexto;
+        } catch (RuntimeException ex) {
+            contexto.close();
+            throw ex;
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableCaching
+    @Import(RedisCacheConfig.class)
+    @ImportAutoConfiguration(CacheAutoConfiguration.class)
+    static class Config {
     }
 
     @AfterEach
@@ -57,8 +82,11 @@ class EventoCacheVersionRedisIT {
                 managerA.getCache("busqueda-eventos").clear();
             }
         } finally {
-            if (conexionA != null) conexionA.destroy();
-            if (conexionB != null) conexionB.destroy();
+            try {
+                if (contextoA != null) contextoA.close();
+            } finally {
+                if (contextoB != null) contextoB.close();
+            }
         }
     }
 
@@ -114,4 +142,30 @@ class EventoCacheVersionRedisIT {
         assertEquals(vigente, versionA.actual());
         assertNull(managerB.getCache("catalogo-eventos").get(vigente));
     }
+
+    @Test
+    void politicaRealConservaTtlYVisibilidadDeEscriturasYBorrados() {
+        Cache catalogoA = managerA.getCache("catalogo-eventos");
+        Cache catalogoB = managerB.getCache("catalogo-eventos");
+        StringRedisTemplate redis = new StringRedisTemplate(
+                contextoA.getBean(LettuceConnectionFactory.class));
+
+        catalogoA.put("prueba", "PUBLICADO");
+        assertEquals("PUBLICADO", catalogoB.get("prueba", String.class));
+
+        Long ttl = redis.getExpire(prefijo + "catalogo-eventos::prueba", TimeUnit.MILLISECONDS);
+        assertNotNull(ttl);
+        assertTrue(ttl > 0 && ttl <= 300_000, "TTL debe conservar el limite de cinco minutos");
+        assertThrows(IllegalArgumentException.class, () -> catalogoA.put("nulo", null));
+        assertNull(catalogoB.get("nulo"));
+
+        catalogoA.evict("prueba");
+        assertNull(catalogoB.get("prueba"));
+
+        catalogoB.put("otra", "PUBLICADO");
+        assertEquals("PUBLICADO", catalogoA.get("otra", String.class));
+        catalogoA.clear();
+        assertNull(catalogoB.get("otra"));
+    }
+
 }

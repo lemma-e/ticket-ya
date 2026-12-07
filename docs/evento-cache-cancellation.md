@@ -44,3 +44,67 @@ docker stop ticketya-redis-cache-test
 ```
 
 Se puede configurar otro puerto con -Dticketya.cache-test.port.
+
+## LB-01: visibilidad de escrituras (Fase 3, Refs #2)
+
+Linea base en 8b23ef9 (2026-12-07): 344/344 pruebas ordinarias y
+67/68 de integracion, sin omisiones. En cinco repeticiones aisladas de
+EventoCacheVersionRedisIT fallaron cuatro: tres lecturas de la version
+anterior y una lectura nula tras guardar PUBLICADO. Versiones efectivas:
+Spring Data Redis 4.1.3 y Lettuce 7.5.2.RELEASE.
+
+La guia de migracion de Spring Data Redis 4.x documenta que el escritor
+predeterminado puede diferir put, evict y clear con una fabrica reactiva.
+La correccion configura immediateWrites mediante un customizer de Spring
+Boot, sin reemplazar la configuracion de cache ni modificar sus claves.
+Las dos instancias de la prueba usan la autoconfiguracion de cache con
+el mismo customizer, un prefijo exclusivo y Redis aislado.
+
+Referencia:
+https://docs.spring.io/spring-data/redis/reference/4.1/upgrading.html#redis-cache
+
+La escritura sincrona espera a Redis; no aporta atomicidad distribuida
+entre PostgreSQL y Redis. No es una vulnerabilidad OWASP demostrada.
+
+### Evidencia de validacion (2026-12-07)
+
+Entorno local Windows, Java 21.0.10, Maven 3.9.11 y Docker Desktop.
+La compilacion mantiene como objetivo Java 17. Se usaron exclusivamente
+servicios de prueba aislados y datos sinteticos.
+
+| Suite | http-common | Cliente | Evento | Lugar | Ticket | Gateway | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ordinaria | 14 | 54 | 40 | 72 | 144 | 20 | 344 |
+| Integracion (*IT) | 0 | 25 | 11 | 8 | 25 | 0 | 69 |
+
+- GREEN: diez ejecuciones consecutivas de EventoCacheVersionRedisIT,
+  tres pruebas por ejecucion, 30/30 aprobadas. Incluye la prueba nueva de
+  TTL, politica de valores nulos y visibilidad de escrituras y borrados.
+- Regresion ordinaria: 344/344, sin fallos, errores ni omisiones.
+- Regresion de integracion: 69/69, sin fallos, errores ni omisiones.
+- Nueva linea base: 413 pruebas distintas aprobadas. Las repeticiones
+  dirigidas no se suman nuevamente al total.
+
+El primer intento de regresion ordinaria tuvo un error de configuracion:
+LugarMultiInstanciaTest no pudo inicializar el contexto por ausencia de
+TICKETYA_INTERNAL_KEY. Tambien se omitieron nueve casos condicionados
+por TICKETYA_TEST_DB. Con las variables de prueba configuradas, la suite
+completa paso sin omisiones; no se modifico el microservicio Lugar.
+
+Para repetir los IT se conservaron las 13 bases PostgreSQL descartables
+anteriores mediante renombrado con sufijo lb01_20261207203049 y se
+crearon bases vacias con los nombres esperados por las pruebas. No se
+modificaron migraciones ni se ejecutaron cambios sobre las bases de la
+aplicacion. Redis y MongoDB se utilizaron en sus contenedores de prueba.
+
+Comandos de integracion (con los servicios y variables de prueba
+configurados previamente):
+
+```powershell
+& $mvn -f backend/pom.xml clean test --fail-at-end
+& $mvn -f backend/pom.xml "-Dtest=*IT" "-Dsurefire.failIfNoSpecifiedTests=false" "-Dticketya.cache-test.port=6380" "-Dticketya.money-test.port=5437" clean test --fail-at-end
+```
+
+Resultado: correccion validada mediante pruebas locales. No se demuestra
+ausencia de todas las condiciones de carrera ni se garantiza una
+transaccion atomica entre PostgreSQL y Redis.
