@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.web.client.RestTemplate;
-
+import com.microServicioEvento.service.EventoBusquedaService;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -103,6 +103,19 @@ public class EventoCacheTest {
         @Bean RestTemplate restTemplate() { return mock(RestTemplate.class); }
         @Bean CacheManager cacheManager() {
             return new ConcurrentMapCacheManager("catalogo-eventos", "busqueda-eventos");
+        }
+        @Bean
+        EventoBusquedaService eventoBusquedaService(
+                EventoRepository eventoRepository,
+                EventoParticipanteRepositoy eventoParticipanteRepository,
+                ParticipanteRepository participanteRepository,
+                RestTemplate restTemplate) {
+
+            return new EventoBusquedaService(
+                    eventoRepository,
+                    eventoParticipanteRepository,
+                    participanteRepository,
+                    restTemplate);
         }
     }
 }
