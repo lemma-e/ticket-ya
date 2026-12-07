@@ -5,6 +5,7 @@ import com.microServicioEvento.repository.EventoRepository;
 import com.microServicioEvento.repository.CambioAvisoRepository;
 import com.microServicioEvento.repository.ParticipanteRepository;
 import com.microServicioEvento.service.EventoService;
+import com.microServicioEvento.service.EventoCacheVersion;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -101,8 +102,11 @@ public class EventoCacheTest {
         @Bean EventoParticipanteRepositoy eventoParticipanteRepositoy() { return mock(EventoParticipanteRepositoy.class); }
         @Bean ParticipanteRepository participanteRepository() { return mock(ParticipanteRepository.class); }
         @Bean RestTemplate restTemplate() { return mock(RestTemplate.class); }
+        @Bean EventoCacheVersion eventoCacheVersion(CacheManager cacheManager) {
+            return new EventoCacheVersion(cacheManager);
+        }
         @Bean CacheManager cacheManager() {
-            return new ConcurrentMapCacheManager("catalogo-eventos", "busqueda-eventos");
+            return new ConcurrentMapCacheManager("catalogo-eventos", "busqueda-eventos", "version-eventos");
         }
         @Bean
         EventoBusquedaService eventoBusquedaService(
