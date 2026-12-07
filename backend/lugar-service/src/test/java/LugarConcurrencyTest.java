@@ -39,6 +39,16 @@ LugarConcurrencyTest {
     private AsientoRepository asientoRepository;
     @Autowired
     private SectorRepository sectorRepository;
+    @Autowired
+    private com.microserviciolugar.repository.VentaGeneralRepository ventaGeneralRepository;
+    @Autowired
+    private com.microserviciolugar.service.ReservaGeneralService servicioGeneral;
+    private com.microserviciolugar.service.ReservaGeneralService contextoGeneral() {
+        return servicioGeneral;
+    }
+    @Autowired
+    private com.microserviciolugar.service.ReporteSectorLugarService
+            reporteSectorLugarService;
 
 
     @MockBean
@@ -352,12 +362,40 @@ LugarConcurrencyTest {
             return false;
         }
     }
+    @Test
+    void capacidadAgrupadaConPostgresReal() {
+        String evento = java.util.UUID.randomUUID().toString();
 
-    @Autowired
-    private com.microserviciolugar.repository.VentaGeneralRepository ventaGeneralRepository;
-    @Autowired
-    private com.microserviciolugar.service.ReservaGeneralService servicioGeneral;
-    private com.microserviciolugar.service.ReservaGeneralService contextoGeneral() {
-        return servicioGeneral;
+        SectorEntity primero = crearSectorPrueba("Platea");
+        primero.setIdEvento(evento);
+        sectorRepository.saveAndFlush(primero);
+
+        SectorEntity segundo = crearSectorPrueba("VIP");
+        segundo.setIdEvento(evento);
+        sectorRepository.saveAndFlush(segundo);
+
+        SectorEntity general = crearSectorPrueba("Campo");
+        general.setIdEvento(evento);
+        general.setTipo("NO_NUMERADO");
+        general.setCupos(200);
+        sectorRepository.saveAndFlush(general);
+
+        guardarAsientoPrueba(primero, "A", 1);
+        guardarAsientoPrueba(primero, "A", 2);
+
+        var internos = reporteSectorLugarService.obtenerSectores(evento);
+        var publicos = reporteSectorLugarService.obtenerSectoresPublicos(evento);
+
+        assertEquals(java.util.List.of(2L, 0L, 200L),
+                internos.stream()
+                        .map(s -> s.getCapacidad())
+                        .toList());
+
+        assertEquals(java.util.List.of(2L, 0L, 200L),
+                publicos.stream()
+                        .map(s -> s.getCapacidad())
+                        .toList());
     }
+
+
 }

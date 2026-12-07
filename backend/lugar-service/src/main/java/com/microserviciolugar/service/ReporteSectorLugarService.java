@@ -11,6 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class ReporteSectorLugarService {
@@ -35,6 +37,7 @@ public class ReporteSectorLugarService {
 
         List<ReporteSectorLugarDTO> resultado = new ArrayList<>();
         List<SectorEntity> sectores = sectoresOrdenados(idEvento);
+        Map<Long, Long> capacidades = capacidadesNumeradas(sectores);
 
         for (SectorEntity sector : sectores) {
             String tipo = tipoSector(sector);
@@ -42,7 +45,9 @@ public class ReporteSectorLugarService {
                     sector.getId(),
                     sector.getNombre(),
                     tipo,
-                    capacidadSector(sector, tipo)));
+                    capacidadSector(sector, tipo, capacidades)
+                    )
+            );
         }
         return resultado;
     }
@@ -55,6 +60,7 @@ public class ReporteSectorLugarService {
 
         List<SectorPublicoDTO> resultado = new ArrayList<>();
         List<SectorEntity> sectores = sectoresOrdenados(idEvento);
+        Map<Long, Long> capacidades = capacidadesNumeradas(sectores);
 
         for (SectorEntity sector : sectores) {
             String tipo = tipoSector(sector);
@@ -67,7 +73,9 @@ public class ReporteSectorLugarService {
                     sector.getNombre(),
                     tipo,
                     sector.getPrecio(),
-                    capacidadSector(sector, tipo)));
+                    capacidadSector(sector, tipo, capacidades)
+                    )
+            );
         }
         return resultado;
     }
@@ -89,13 +97,39 @@ public class ReporteSectorLugarService {
                 ? "NUMERADO" : sector.getTipo();
     }
 
-    private long capacidadSector(SectorEntity sector, String tipo) {
+    private Map<Long, Long> capacidadesNumeradas(
+            List<SectorEntity> sectores) {
+
+        List<Long> idsNumerados = sectores.stream()
+                .filter(s -> "NUMERADO".equals(tipoSector(s)))
+                .map(SectorEntity::getId)
+                .toList();
+
+        if (idsNumerados.isEmpty()) {
+            return Map.of();
+        }
+
+        return asientoRepository.contarAsientosPorSector(idsNumerados)
+                .stream()
+                .collect(Collectors.toMap(
+                        AsientoRepository.CapacidadSector::getIdSector,
+                        AsientoRepository.CapacidadSector::getCapacidad));
+    }
+
+    private long capacidadSector(
+            SectorEntity sector,
+            String tipo,
+            Map<Long, Long> capacidades) {
+
         if ("NO_NUMERADO".equals(tipo)) {
             return sector.getCupos() == null ? 0 : sector.getCupos();
         }
+
         if ("NUMERADO".equals(tipo)) {
-            return asientoRepository.countBySector_Id(sector.getId());
+            return capacidades.getOrDefault(sector.getId(), 0L);
         }
-        throw new IllegalStateException("Tipo de sector no reconocido: " + tipo);
+
+        throw new IllegalStateException(
+                "Tipo de sector no reconocido: " + tipo);
     }
 }

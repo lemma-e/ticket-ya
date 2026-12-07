@@ -5,15 +5,22 @@ import com.microserviciolugar.entity.AsientoEntity;
 import com.microserviciolugar.entity.LugarEntity;
 import com.microserviciolugar.entity.SectorEntity;
 import com.microserviciolugar.service.LugarService;
+import com.microserviciolugar.dto.ReservaAsientoRequest;
+import com.microserviciolugar.exception.ReservaAsientoException;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 
+import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
+
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @RestController
 @RequestMapping("/lugares")
 public class LugarController {
@@ -105,18 +112,33 @@ public class LugarController {
      * Body esperado: {"idAsiento": 1, "idCliente": "ID_DE_MONGO"}
      */
     @PostMapping("/reservar")
-    @PreAuthorize("#request['idCliente'] == authentication.name or hasRole('ADMINISTRADOR')")
-    public ResponseEntity<?> reservarAsiento(@RequestBody Map<String, Object> request) {
-        try {
-            Long idAsiento = Long.valueOf(request.get("idAsiento").toString());
-            String idCliente = request.get("idCliente").toString();
+    @PreAuthorize("#request.idCliente == authentication.name or hasRole('ADMINISTRADOR')")
+    public ResponseEntity<?> reservarAsiento(
+            @Valid @RequestBody ReservaAsientoRequest request) {
 
-            AsientoEntity asientoReservado = lugarService.reservarAsiento(idAsiento, idCliente);
+        try {
+            AsientoEntity asientoReservado = lugarService.reservarAsiento(
+                    request.getIdAsiento(),
+                    request.getIdCliente());
+
             return ResponseEntity.ok(asientoReservado);
 
+        } catch (ReservaAsientoException e) {
+
+            HttpStatus estado = switch (e.getMotivo()) {
+                case SOLICITUD_INVALIDA -> HttpStatus.BAD_REQUEST;
+                case NO_ENCONTRADO -> HttpStatus.NOT_FOUND;
+                case CONFLICTO -> HttpStatus.CONFLICT;
+            };
+
+            return ResponseEntity.status(estado).body(e.getMessage());
+
         } catch (RuntimeException e) {
-            // Si el asiento no está disponible, devolvemos 409 Conflict
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+
+            log.error("Error reservando asiento {}", request.getIdAsiento(), e);
+
+            return ResponseEntity.internalServerError()
+                    .body("No se pudo reservar el asiento");
         }
     }
 

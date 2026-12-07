@@ -332,6 +332,17 @@ paths:
           description: JWT faltante o invalido
         '403':
           description: Usuario autenticado pero sin permisos para esta operacion
+        '400':
+          description: Solicitud de reserva invalida
+        '404':
+          description: Asiento inexistente
+        '500':
+          description: Error interno al reservar el asiento
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: No se pudo reservar el asiento
       security:
       - bearerAuth: []
       x-roles:

@@ -1,7 +1,6 @@
 package com.microserviciolugar.service;
 
 import com.microserviciolugar.dto.AsientoPublicoDTO;
-
 import com.microserviciolugar.entity.AsientoEntity;
 import com.microserviciolugar.entity.LugarEntity;
 import com.microserviciolugar.entity.SectorEntity;
@@ -20,6 +19,9 @@ import java.util.stream.Collectors;
 import java.time.Instant;
 import com.microserviciolugar.entity.LiberacionAsientoEntity;
 import com.microserviciolugar.repository.LiberacionAsientoRepository;
+import com.microserviciolugar.exception.ReservaAsientoException;
+
+import static com.microserviciolugar.exception.ReservaAsientoException.Motivo.*;
 
 @Service
 public class LugarService {
@@ -49,30 +51,40 @@ public class LugarService {
 
         // 1) Verificar el cliente
         if (idCliente == null || idCliente.isBlank()) {
-            throw new RuntimeException("Cliente no valido");
+            throw new ReservaAsientoException(
+                    SOLICITUD_INVALIDA, "Cliente no valido");
         }
 
         // 2) Buscar el asiento y bloquearlo
-        AsientoEntity asiento = asientoRepository.findByIdWithLugar(idAsiento).orElseThrow(() -> new RuntimeException("Asiento no encontrado"));
+        AsientoEntity asiento = asientoRepository
+                .findByIdWithLugar(idAsiento)
+                .orElseThrow(() -> new ReservaAsientoException(
+                        NO_ENCONTRADO, "Asiento no encontrado"));
+
         Instant ahora = Instant.now();
 
         // 3) Verificar si el asiento ya fue vendido
         if ("VENDIDO".equals(asiento.getEstado())) {
-            throw new RuntimeException("El asiento ya fue vendido");
+            throw new ReservaAsientoException(
+                    CONFLICTO, "El asiento ya fue vendido");
         }
 
         // 4) Verificar si tiene una reserva activa
         if ("RESERVADO".equals(asiento.getEstado())) {
-            // Evitar liberar reservas antiguas sin vencimiento
+
             if (asiento.getReservaHasta() == null) {
-                throw new RuntimeException("Reserva sin vencimiento registrado");
+                throw new ReservaAsientoException(
+                        CONFLICTO, "Reserva sin vencimiento registrado");
             }
-            // Verificar si la reserva sigue vigente
+
             if (asiento.getReservaHasta().isAfter(ahora)) {
-                throw new RuntimeException("El asiento ya esta reservado");
+                throw new ReservaAsientoException(
+                        CONFLICTO, "El asiento ya esta reservado");
             }
+
         } else if (!"DISPONIBLE".equals(asiento.getEstado())) {
-            throw new RuntimeException("Estado del asiento no valido");
+            throw new ReservaAsientoException(
+                    CONFLICTO, "Estado del asiento no valido");
         }
 
         // 5) Reservar el asiento por 10 minutos
@@ -83,9 +95,11 @@ public class LugarService {
         // 6) Guardar los cambios en PostgreSQL
         asientoRepository.save(asiento);
 
-        // 7) Guardar la reserva en Redis con TTL de 10 minutos
+        // 7) Guardar la reserva en Redis
         String clave = "reserva:asiento:" + idAsiento;
-        redisTemplate.opsForValue().set(clave, idCliente, 10, TimeUnit.MINUTES);
+        redisTemplate.opsForValue().set(
+                clave, idCliente, 10, TimeUnit.MINUTES);
+
         return asiento;
     }
 
@@ -97,7 +111,8 @@ public class LugarService {
     @Transactional(readOnly = true)
     public void validarReserva(Long idAsiento, String idCliente, Long idSector, String idEvento) {
         // 1) Buscar el asiento
-        AsientoEntity asiento = asientoRepository.findById(idAsiento).orElseThrow(() -> new RuntimeException("Asiento no encontrado"));
+        AsientoEntity asiento = asientoRepository.findById(idAsiento)
+                .orElseThrow(() -> new RuntimeException("Asiento no encontrado"));
         // 2) Verificar el estado
         if (!"RESERVADO".equals(asiento.getEstado())) {
             throw new RuntimeException("El asiento no esta reservado");
