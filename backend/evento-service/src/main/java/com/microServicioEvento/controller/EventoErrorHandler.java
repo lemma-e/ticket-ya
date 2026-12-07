@@ -42,8 +42,9 @@ public class EventoErrorHandler {
     }
 
     @ExceptionHandler(RestClientResponseException.class)
-    public ResponseEntity<String> errorOtroServicio(RestClientResponseException e) {
+    public ResponseEntity<String> errorOtroServicio(
+            RestClientResponseException e) {
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                .body("Error consultando Lugar: " + e.getResponseBodyAsString());
+                .body("Error consultando Lugar");
     }
 }
