@@ -122,7 +122,8 @@ services:
       TICKETYA_SMTP_PORT: 1025
       TICKETYA_EVENTO_URL: http://evento:8082
       TICKETYA_LUGAR_URL: http://lugar:8083
-      TICKETYA_JWT_SECRET: "${TICKETYA_JWT_SECRET:?Required}"
+      TICKETYA_JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
+      TICKETYA_JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private_key
       TICKETYA_INTERNAL_KEY: "${TICKETYA_INTERNAL_KEY:?Required}"
       TICKETYA_DEMO_SEED: "${TICKETYA_DEMO_SEED:-false}"
       TICKETYA_ADMIN_ID: ${TICKETYA_ADMIN_ID:-admin}
@@ -132,6 +133,9 @@ services:
       TICKETYA_ACCESO_ID: ${TICKETYA_ACCESO_ID:-acceso}
       TICKETYA_ACCESO_PASSWORD: "${TICKETYA_ACCESO_PASSWORD:?Required}"
       LOGGING_FILE_NAME: /logs/cliente.log
+    secrets:
+      - jwt_public_key
+      - jwt_private_key
     volumes:
       - ./logs-centralizados:/logs
     depends_on:
@@ -160,10 +164,12 @@ services:
       TICKETYA_CLIENTE_URL: http://cliente:8081
       TICKETYA_TICKET_URL: http://ticket:8084
       TICKETYA_LUGAR_URL: http://lugar:8083
-      TICKETYA_JWT_SECRET: "${TICKETYA_JWT_SECRET:?Required}"
+      TICKETYA_JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
       TICKETYA_INTERNAL_KEY: "${TICKETYA_INTERNAL_KEY:?Required}"
       TICKETYA_DEMO_SEED: "${TICKETYA_DEMO_SEED:-false}"
       LOGGING_FILE_NAME: /logs/evento.log
+    secrets:
+      - jwt_public_key
     volumes:
       - ./logs-centralizados:/logs
     depends_on:
@@ -173,16 +179,20 @@ services:
 
   lugar:
     profiles: [apps]
-    build: ./backend/lugar-service
+    build:
+      context: ./backend
+      dockerfile: lugar-service/Dockerfile
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-lugar:5432/ticketya_lugares
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: "${TICKETYA_DB_PASSWORD:?Required}"
       TICKETYA_FLYWAY_ADOPT_EXISTING: "${TICKETYA_FLYWAY_ADOPT_EXISTING:-false}"
-      TICKETYA_JWT_SECRET: "${TICKETYA_JWT_SECRET:?Required}"
+      TICKETYA_JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
       TICKETYA_INTERNAL_KEY: "${TICKETYA_INTERNAL_KEY:?Required}"
       TICKETYA_DEMO_SEED: "${TICKETYA_DEMO_SEED:-false}"
       LOGGING_FILE_NAME: /logs/lugar.log
+    secrets:
+      - jwt_public_key
     volumes:
       - ./logs-centralizados:/logs
     depends_on:
@@ -209,11 +219,13 @@ services:
       TICKETYA_CLIENTE_URL: http://cliente:8081
       TICKETYA_EVENTO_URL: http://evento:8082
       TICKETYA_LUGAR_URL: http://lugar:8083
-      TICKETYA_JWT_SECRET: "${TICKETYA_JWT_SECRET:?Required}"
+      TICKETYA_JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
       TICKETYA_INTERNAL_KEY: "${TICKETYA_INTERNAL_KEY:?Required}"
       TICKETYA_DEMO_SEED: "${TICKETYA_DEMO_SEED:-false}"
       TICKETYA_PAGOS_MOCK_PAGO_APROBADO: "true"
       LOGGING_FILE_NAME: /logs/ticket.log
+    secrets:
+      - jwt_public_key
     volumes:
       - ./logs-centralizados:/logs
     depends_on:
@@ -223,7 +235,9 @@ services:
 
   gateway:
     profiles: [apps]
-    build: ./backend/api-gateway
+    build:
+      context: ./backend
+      dockerfile: api-gateway/Dockerfile
     ports:
       - "127.0.0.1:8080:8080"
     environment:
@@ -231,8 +245,10 @@ services:
       TICKETYA_EVENTO_URL: http://evento:8082
       TICKETYA_LUGAR_URL: http://lugar:8083
       TICKETYA_TICKET_URL: http://ticket:8084
-      TICKETYA_JWT_SECRET: "${TICKETYA_JWT_SECRET:?Required}"
+      TICKETYA_JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
       LOGGING_FILE_NAME: /logs/gateway.log
+    secrets:
+      - jwt_public_key
     volumes:
       - ./logs-centralizados:/logs
     depends_on:
@@ -255,6 +271,12 @@ services:
         gateway:
           condition: service_started
       restart: unless-stopped
+
+secrets:
+  jwt_public_key:
+    file: "${TICKETYA_JWT_KEY_DIR:-../ticketya-keys}/jwt-public.pem"
+  jwt_private_key:
+    file: "${TICKETYA_JWT_KEY_DIR:-../ticketya-keys}/jwt-private.pem"
 
 volumes:
   postgres_lugar_data:

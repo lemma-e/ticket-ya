@@ -1,5 +1,6 @@
 package com.microservicioticket;
 
+import com.ticketya.security.JwtTestKeys;
 import com.microservicioticket.Repository.CompraRepository;
 import com.microservicioticket.Repository.TicketRepository;
 import com.microservicioticket.config.SecurityConfig;
@@ -8,11 +9,7 @@ import com.microservicioticket.entity.TicketEntity;
 import com.microservicioticket.service.PagoMockService;
 import com.microservicioticket.service.PermisosTicketService;
 import com.microservicioticket.service.TicketService;
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -29,7 +26,6 @@ import org.yaml.snakeyaml.Yaml;
 
 import java.io.Reader;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -47,11 +43,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(TicketController.class)
 @Import({SecurityConfig.class, TicketService.class, PermisosTicketService.class})
 @TestPropertySource(properties = {
-        "ticketya.jwt.secret=" + RevisionDevolucionAuthorizationTest.SECRET,
         "ticketya.internal.key=" + RevisionDevolucionAuthorizationTest.INTERNA
 })
 class RevisionDevolucionAuthorizationTest {
-    static final String SECRET = "ticketya-fixture-s03-03-revision-jwt-no-produccion";
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void jwtKeyFiles(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        JwtTestKeys.publicProperty(registry);
+    }
+
+    static final JwtTestKeys.KeyMaterial KEYS = JwtTestKeys.current();
     static final String INTERNA = "fixture-interna-s03-03";
     private static final String RUTA = "/ticket/{id}/revisar-devolucion";
     private static final long TICKET = 101L;
@@ -144,11 +145,23 @@ class RevisionDevolucionAuthorizationTest {
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void jwtVencidoOFirmaIncorrectaNoPermiteRevisar(boolean vencido) throws Exception {
-        String jwt = token(ADMIN, "ADMINISTRADOR", vencido ? SECRET : SECRET + "-otra",
+        String jwt = token(ADMIN, "ADMINISTRADOR", vencido ? KEYS : JwtTestKeys.other(),
                 vencido ? Instant.now().minusSeconds(600) : Instant.now().plusSeconds(600));
         mvc.perform(revision("APROBAR")
                         .param("idAdministrador", ADMIN)
                         .header("Authorization", "Bearer " + jwt))
+                .andExpect(status().isUnauthorized());
+        sinLecturasNiEfectos();
+    }
+
+    @Test
+    void jwtFirmadoSinAudienciaNoPermiteRevisarNiModificar() throws Exception {
+        Instant now = Instant.now();
+        String jwt = KEYS.sign(new JWTClaimsSet.Builder().issuer("ticketya")
+                .subject(ADMIN).claim("roles", "ADMINISTRADOR")
+                .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(120))).build());
+
+        mvc.perform(revision("APROBAR").header("Authorization", "Bearer " + jwt))
                 .andExpect(status().isUnauthorized());
         sinLecturasNiEfectos();
     }
@@ -309,19 +322,17 @@ class RevisionDevolucionAuthorizationTest {
     }
 
     private String bearer(String usuario, String rol) throws Exception {
-        return "Bearer " + token(usuario, rol, SECRET, Instant.now().plusSeconds(600));
+        return "Bearer " + token(usuario, rol, KEYS, Instant.now().plusSeconds(600));
     }
 
-    private String token(String usuario, String rol, String clave, Instant expira) throws Exception {
+    private String token(String usuario, String rol, JwtTestKeys.KeyMaterial clave, Instant expira) throws Exception {
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                .issuer("ticketya")
+                .issuer("ticketya").audience("ticketya-api")
                 .subject(usuario)
-                .claim("roles", List.of(rol))
+                .claim("roles", rol)
                 .issueTime(Date.from(Instant.now().minusSeconds(1200)))
                 .expirationTime(Date.from(expira))
                 .build();
-        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
-        jwt.sign(new MACSigner(clave.getBytes(StandardCharsets.UTF_8)));
-        return jwt.serialize();
+        return clave.sign(claims);
     }
 }

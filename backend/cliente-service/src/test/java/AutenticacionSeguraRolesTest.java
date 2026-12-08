@@ -1,3 +1,4 @@
+import com.ticketya.security.JwtTestKeys;
 import com.microserviciocliente.entity.ClienteEntity;
 import com.microserviciocliente.repository.ClienteRepository;
 import com.microserviciocliente.servise.JwtService;
@@ -17,7 +18,7 @@ import static org.mockito.Mockito.*;
 
 // El rol nunca se recibe del usuario; se decide segun sus credenciales
 class AutenticacionSeguraRolesTest {
-    private static final String SECRET = "ticketya-jwt-test-secret-clave-de-mas-de-32-bytes";
+    private static final JwtTestKeys.KeyMaterial KEYS = JwtTestKeys.current();
     private ClienteRepository clientes;
     private BCryptPasswordEncoder encoder;
     private LoginService login;
@@ -26,7 +27,7 @@ class AutenticacionSeguraRolesTest {
     void configurar() {
         clientes = mock(ClienteRepository.class);
         encoder = new BCryptPasswordEncoder();
-        login = new LoginService(clientes, encoder, new JwtService(SECRET));
+        login = new LoginService(clientes, encoder, new JwtService(KEYS.privateFile(), KEYS.publicFile()));
         ReflectionTestUtils.setField(login, "idAdmin", "admin-test");
         ReflectionTestUtils.setField(login, "claveAdmin", "clave-admin-correcta");
         ReflectionTestUtils.setField(login, "idOrganizador", "organizador-test");
@@ -36,7 +37,7 @@ class AutenticacionSeguraRolesTest {
     }
 
     private Jwt claims(String token) {
-        return new SecurityConfig().jwtDecoder(SECRET).decode(token);
+        return new SecurityConfig().jwtDecoder(KEYS.publicFile()).decode(token);
     }
 
     @Test

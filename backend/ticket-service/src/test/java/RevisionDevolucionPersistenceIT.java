@@ -1,11 +1,8 @@
+import com.ticketya.security.JwtTestKeys;
 import com.microservicioticket.TicketServiceApplication;
 import com.microservicioticket.service.NotificacionCompraService;
 import com.microservicioticket.service.PagoMockService;
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,10 +18,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.client.RestTemplate;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
-import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -42,12 +37,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.flyway.baseline-on-migrate=false",
         "spring.devtools.restart.enabled=false",
         "ticketya.demo.seed=false",
-        "ticketya.jwt.secret=" + RevisionDevolucionPersistenceIT.SECRET,
+
         "ticketya.internal.key=fixture-interna-s03-03-persistence"
 })
 @AutoConfigureMockMvc
 class RevisionDevolucionPersistenceIT {
-    static final String SECRET = "ticketya-fixture-s03-03-persistence-no-produccion";
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void jwtKeyFiles(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        JwtTestKeys.publicProperty(registry);
+    }
+
+    static final JwtTestKeys.KeyMaterial KEYS = JwtTestKeys.current();
     private static final String BASE = "ticketya_security_refund_test";
     private static final String ADMIN = "admin-it-autenticado";
     private static final String RUTA = "/ticket/{id}/revisar-devolucion";
@@ -120,12 +121,11 @@ class RevisionDevolucionPersistenceIT {
 
     private MockHttpServletRequestBuilder revision(String decision) throws Exception {
         Instant ahora = Instant.now();
-        JWTClaimsSet claims = new JWTClaimsSet.Builder().issuer("ticketya")
-                .subject(ADMIN).claim("roles", List.of("ADMINISTRADOR"))
+        JWTClaimsSet claims = new JWTClaimsSet.Builder().issuer("ticketya").audience("ticketya-api")
+                .subject(ADMIN).claim("roles", "ADMINISTRADOR")
                 .issueTime(Date.from(ahora)).expirationTime(Date.from(ahora.plusSeconds(600))).build();
-        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
-        jwt.sign(new MACSigner(SECRET.getBytes(StandardCharsets.UTF_8)));
+        String jwt = KEYS.sign(claims);
         return patch(RUTA, idTicket).param("decision", decision)
-                .header("Authorization", "Bearer " + jwt.serialize());
+                .header("Authorization", "Bearer " + jwt);
     }
 }

@@ -1,3 +1,4 @@
+import com.ticketya.security.JwtTestKeys;
 import com.microservicioticket.TicketServiceApplication;
 import com.microservicioticket.dto.CompraGeneralRequest;
 import com.microservicioticket.dto.CompraRequest;
@@ -47,11 +48,17 @@ import static org.mockito.Mockito.*;
         "spring.jpa.show-sql=false",
         "spring.devtools.restart.enabled=false",
         "ticketya.demo.seed=false",
-        "ticketya.jwt.secret=ticketya-jwt-test-secret-clave-de-mas-de-32-bytes",
+
         "ticketya.internal.key=test-only-internal-key",
         "ticketya.compra.max-entradas=4"
 })
 class CompraCommitIT {
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void jwtKeyFiles(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        JwtTestKeys.publicProperty(registry);
+    }
+
     private static final String JDBC =
             "jdbc:postgresql://127.0.0.1:5438/ticketya_ticket_consistency_test";
     private static final String CLIENTE = "cliente-commit";

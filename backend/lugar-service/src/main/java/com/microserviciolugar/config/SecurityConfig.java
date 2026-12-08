@@ -1,5 +1,7 @@
 package com.microserviciolugar.config;
 
+import com.ticketya.security.JwtPolicy;
+import com.ticketya.security.JwtPublicKey;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,9 +13,6 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.JwtValidators;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -21,7 +20,6 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.authorization.AuthorizationDecision;
 
-import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
@@ -32,13 +30,8 @@ public class SecurityConfig {
     @Value("${ticketya.internal.key}") private String claveInterna;
 
     @Bean
-    public JwtDecoder jwtDecoder(@Value("${ticketya.jwt.secret}") String secret) {
-        if (secret.getBytes(StandardCharsets.UTF_8).length < 32)
-            throw new IllegalStateException("TICKETYA_JWT_SECRET debe tener al menos 32 bytes");
-        var key = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
-        var decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer("ticketya"));
-        return decoder;
+    public JwtDecoder jwtDecoder(@Value("${ticketya.jwt.public-key-file}") String file) {
+        return JwtPolicy.servletDecoder(JwtPublicKey.load(file));
     }
 
     @Bean

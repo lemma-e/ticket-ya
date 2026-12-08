@@ -1,3 +1,4 @@
+import com.ticketya.security.JwtTestKeys;
 import com.microserviciolugar.LugarServiceApplication;
 import com.microserviciolugar.entity.SectorEntity;
 import com.microserviciolugar.repository.ReservaGeneralRepository;
@@ -37,6 +38,11 @@ import static org.junit.jupiter.api.Assertions.*;
 )
 public class LugarMultiInstanciaTest {
 
+    @org.springframework.test.context.DynamicPropertySource
+    static void jwtKeyFiles(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        JwtTestKeys.publicProperty(registry);
+    }
+
     @Autowired
     private ReservaGeneralService servicioA;
 
@@ -62,6 +68,7 @@ public class LugarMultiInstanciaTest {
                     .web(WebApplicationType.NONE)
                     .run(
                             "--spring.application.name=microservicio-lugar-instancia-b",
+                            "--ticketya.jwt.public-key-file=" + JwtTestKeys.current().publicFile(),
                             "--spring.datasource.url=jdbc:postgresql://localhost:5436/ticketya_lugares_test",
                             "--spring.datasource.username=postgres",
                             "--spring.datasource.password=admin",

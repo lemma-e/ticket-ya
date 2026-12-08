@@ -1,5 +1,6 @@
 package com.microservicioticket;
 
+import com.ticketya.security.JwtTestKeys;
 import com.microservicioticket.Repository.CompraRepository;
 import com.microservicioticket.Repository.TicketRepository;
 import com.microservicioticket.config.SecurityConfig;
@@ -8,11 +9,7 @@ import com.microservicioticket.entity.TicketEntity;
 import com.microservicioticket.service.PagoMockService;
 import com.microservicioticket.service.PermisosTicketService;
 import com.microservicioticket.service.TicketService;
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -55,11 +52,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(TicketController.class)
 @Import({SecurityConfig.class, TicketService.class, PermisosTicketService.class})
 @TestPropertySource(properties = {
-        "ticketya.jwt.secret=" + TicketEventoAuthorizationTest.SECRET,
         "ticketya.internal.key=fixture-interna-s03-02-historial"
 })
 class TicketEventoAuthorizationTest {
-    static final String SECRET = "ticketya-fixture-s03-02-historial-jwt-no-produccion";
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void jwtKeyFiles(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        JwtTestKeys.publicProperty(registry);
+    }
+
+    static final JwtTestKeys.KeyMaterial KEYS = JwtTestKeys.current();
     private static final String RUTA = "/ticket/{id}/evento";
     private static final long TICKET = 101L;
     private static final String EVENTO = "evento-sintetico";
@@ -176,7 +178,7 @@ class TicketEventoAuthorizationTest {
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void jwtVencidoOFirmaIncorrectaNoPermiteConsultar(boolean vencido) throws Exception {
-        String jwt = token(CLIENTE, "CLIENTE", vencido ? SECRET : SECRET + "-otra",
+        String jwt = token(CLIENTE, "CLIENTE", vencido ? KEYS : JwtTestKeys.other(),
                 vencido ? Instant.now().minusSeconds(600) : Instant.now().plusSeconds(600));
         mvc.perform(get(RUTA, TICKET).header("Authorization", "Bearer " + jwt))
                 .andExpect(status().isUnauthorized());
@@ -349,19 +351,17 @@ class TicketEventoAuthorizationTest {
     }
 
     private String token(String usuario, String rol) throws Exception {
-        return token(usuario, rol, SECRET, Instant.now().plusSeconds(600));
+        return token(usuario, rol, KEYS, Instant.now().plusSeconds(600));
     }
 
-    private String token(String usuario, String rol, String clave, Instant expira) throws Exception {
+    private String token(String usuario, String rol, JwtTestKeys.KeyMaterial clave, Instant expira) throws Exception {
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                .issuer("ticketya")
+                .issuer("ticketya").audience("ticketya-api")
                 .subject(usuario)
-                .claim("roles", List.of(rol))
+                .claim("roles", rol)
                 .issueTime(Date.from(Instant.now().minusSeconds(1200)))
                 .expirationTime(Date.from(expira))
                 .build();
-        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
-        jwt.sign(new MACSigner(clave.getBytes(StandardCharsets.UTF_8)));
-        return jwt.serialize();
+        return clave.sign(claims);
     }
 }

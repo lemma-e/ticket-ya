@@ -1,3 +1,4 @@
+import com.ticketya.security.JwtTestKeys;
 import com.microserviciocliente.config.SecurityConfig;
 import com.microserviciocliente.servise.JwtService;
 import org.junit.jupiter.api.Test;
@@ -15,13 +16,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 // Verifica firma, emisor y rol con el decoder real usado por Spring Security
 class JwtCompatibleConSeguridadTest {
-    private static final String SECRET = "ticketya-jwt-test-secret-clave-de-mas-de-32-bytes";
-    private static final String OTRA_SECRET = "otra-jwt-test-secret-distinta-de-mas-de-32-bytes";
+    private static final JwtTestKeys.KeyMaterial KEYS = JwtTestKeys.current();
+    private static final JwtTestKeys.KeyMaterial OTHER_KEYS = JwtTestKeys.other();
 
     @Test
     void jwtGeneradoEsAceptadoPorElDecoderYConservaRol() {
-        String token = new JwtService(SECRET).generarToken("cliente-1", "CLIENTE");
-        JwtDecoder decoder = new SecurityConfig().jwtDecoder(SECRET);
+        String token = new JwtService(KEYS.privateFile(), KEYS.publicFile()).generarToken("cliente-1", "CLIENTE");
+        JwtDecoder decoder = new SecurityConfig().jwtDecoder(KEYS.publicFile());
         Jwt jwt = decoder.decode(token);
 
         assertEquals("cliente-1", jwt.getSubject());
@@ -29,7 +30,10 @@ class JwtCompatibleConSeguridadTest {
         assertEquals("CLIENTE", jwt.getClaimAsString("roles"));
         assertNotNull(jwt.getExpiresAt());
         assertNotNull(jwt.getIssuedAt());
-        assertEquals("HS256", jwt.getHeaders().get("alg"));
+        assertEquals("RS256", jwt.getHeaders().get("alg"));
+        assertEquals(KEYS.kid(), jwt.getHeaders().get("kid"));
+        assertEquals("JWT", jwt.getHeaders().get("typ"));
+        assertEquals(java.util.List.of("ticketya-api"), jwt.getAudience());
         assertEquals(Duration.ofHours(1), Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt()));
         assertInstanceOf(String.class, jwt.getClaims().get("roles"));
 
@@ -45,8 +49,8 @@ class JwtCompatibleConSeguridadTest {
 
     @Test
     void jwtFirmadoConOtraClaveEsRechazado() {
-        String token = new JwtService(SECRET).generarToken("cliente-1", "CLIENTE");
-        JwtDecoder decoder = new SecurityConfig().jwtDecoder(OTRA_SECRET);
+        String token = new JwtService(KEYS.privateFile(), KEYS.publicFile()).generarToken("cliente-1", "CLIENTE");
+        JwtDecoder decoder = new SecurityConfig().jwtDecoder(OTHER_KEYS.publicFile());
         assertThrows(JwtException.class, () -> decoder.decode(token));
     }
 }

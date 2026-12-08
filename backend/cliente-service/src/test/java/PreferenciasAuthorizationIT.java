@@ -1,3 +1,4 @@
+import com.ticketya.security.JwtTestKeys;
 import com.microserviciocliente.config.SecurityConfig;
 import com.microserviciocliente.controller.ClienteController;
 import com.microserviciocliente.entity.PreferenciasEntity;
@@ -34,12 +35,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringJUnitWebConfig(classes = PreferenciasAuthorizationIT.Config.class)
 @TestPropertySource(properties = {
-        "ticketya.jwt.secret=ticketya-jwt-test-secret-clave-de-mas-de-32-bytes",
         "ticketya.internal.key=test-only-internal-key"
 })
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class PreferenciasAuthorizationIT {
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void jwtKeyFiles(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        JwtTestKeys.issuerProperties(registry);
+    }
 
     @Configuration(proxyBeanMethods = false)
     @EnableWebMvc

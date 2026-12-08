@@ -1,3 +1,4 @@
+import com.ticketya.security.JwtTestKeys;
 import com.microservicioticket.TicketServiceApplication;
 import com.microservicioticket.Repository.TicketRepository;
 import com.microservicioticket.service.NotificacionCompraService;
@@ -32,11 +33,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.jpa.show-sql=false",
         "spring.devtools.restart.enabled=false",
         "ticketya.demo.seed=false",
-        "ticketya.jwt.secret=ticketya-jwt-test-secret-clave-de-mas-de-32-bytes",
+
         "ticketya.internal.key=test-only-internal-key"
 })
 @AutoConfigureMockMvc
 class PaginacionTicketIT {
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void jwtKeyFiles(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        JwtTestKeys.publicProperty(registry);
+    }
+
     @Autowired private MockMvc mvc;
     @Autowired private JdbcTemplate jdbc;
     @MockitoSpyBean private TicketRepository repository;

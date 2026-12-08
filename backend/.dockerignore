@@ -5,3 +5,8 @@
 **/.env
 **/.env.*
 **/*.log
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+**/.jwt-keys

@@ -1,3 +1,4 @@
+import com.ticketya.security.JwtTestKeys;
 import com.microserviciocliente.ClienteServiceApplication;
 import com.microserviciocliente.repository.NotificacionRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,11 +31,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "ticketya.demo.seed=false",
         "ticketya.notificaciones.email.habilitado=false",
         "spring.mongodb.uri=mongodb://127.0.0.1:27099/ticketya_schema_test?serverSelectionTimeoutMS=1000",
-        "ticketya.jwt.secret=ticketya-jwt-test-secret-clave-de-mas-de-32-bytes",
+
         "ticketya.internal.key=test-only-internal-key"
 })
 @AutoConfigureMockMvc
 class PaginacionNotificacionesIT {
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void jwtKeyFiles(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        JwtTestKeys.issuerProperties(registry);
+    }
+
     @Autowired private MockMvc mvc;
     @Autowired private JdbcTemplate jdbc;
     @MockitoSpyBean private NotificacionRepository repository;

@@ -1,3 +1,4 @@
+import com.ticketya.security.JwtTestKeys;
 import com.microserviciolugar.config.SecurityConfig;
 import com.microserviciolugar.controller.LugarController;
 import com.microserviciolugar.entity.AsientoEntity;
@@ -27,10 +28,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ContextConfiguration(classes = LugarServiceApplication.class)
 @Import(SecurityConfig.class)
 @TestPropertySource(properties = {
-        "ticketya.jwt.secret=clave-jwt-para-pruebas-que-supera-32-bytes",
         "ticketya.internal.key=clave-interna-prueba"
 })
 class ReservaAsientoSecurityTest {
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void jwtKeyFiles(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        JwtTestKeys.publicProperty(registry);
+    }
 
     @Autowired
     private MockMvc mvc;

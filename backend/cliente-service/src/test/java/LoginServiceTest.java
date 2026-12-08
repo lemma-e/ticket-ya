@@ -1,3 +1,4 @@
+import com.ticketya.security.JwtTestKeys;
 import com.microserviciocliente.entity.ClienteEntity;
 import com.microserviciocliente.repository.ClienteRepository;
 import com.microserviciocliente.servise.JwtService;
@@ -19,7 +20,7 @@ public class LoginServiceTest {
     void setup() {
         repo = mock(ClienteRepository.class);
         service = new LoginService(repo, encoder,
-                new JwtService("ticketya-clave-de-prueba-de-mas-de-32-caracteres"));
+                new JwtService(JwtTestKeys.current().privateFile(), JwtTestKeys.current().publicFile()));
     }
 
     @Test

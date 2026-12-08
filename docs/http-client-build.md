@@ -24,6 +24,7 @@ cambie el modulo compartido:
 
 ```bash
 mvn -f backend/http-common/pom.xml clean install
+mvn -f backend/security-common/pom.xml clean install
 mvn -f backend/cliente-service/pom.xml test
 mvn -f backend/evento-service/pom.xml test
 mvn -f backend/ticket-service/pom.xml test
@@ -61,6 +62,7 @@ docker build -f backend/evento-service/Dockerfile backend
 Los dos timeouts deben ser mayores que cero. Las cuatro ultimas propiedades
 se aplican solo a Evento y Ticket. El reintento GET conserva su limite y
 los codigos 502, 503, 504 y fallos de E/S; el Circuit Breaker observa el
-resultado final. El Gateway y Lugar no cambian sus configuraciones HTTP.
+resultado final. El Gateway y Lugar no cambian sus configuraciones HTTP. Todos los servicios
+comparten la política JWT de [security-common](jwt-security.md).
 `X-TicketYa-Internal` se propaga solo en los clientes internos de Evento y
 Ticket, no en el cliente publico de Cliente. No publicar claves ni tokens.

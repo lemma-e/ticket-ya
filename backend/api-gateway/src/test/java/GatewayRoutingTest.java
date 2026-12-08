@@ -1,10 +1,7 @@
+import com.ticketya.security.JwtTestKeys;
 import com.ticketya.gateway.GatewayServiceApplication;
 import com.sun.net.httpserver.HttpServer;
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -24,18 +21,15 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
-import java.util.List;
 
 @SpringBootTest(
         classes = GatewayServiceApplication.class,
-        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "ticketya.jwt.secret=" + GatewayRoutingTest.SECRET
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT
 )
 @AutoConfigureWebTestClient
 class GatewayRoutingTest {
 
-    static final String SECRET =
-            "ticketya-gateway-test-secret-32-bytes-minimo";
+    static final JwtTestKeys.KeyMaterial KEYS = JwtTestKeys.current();
 
     private static final HttpServer CLIENTE = iniciar("cliente");
     private static final HttpServer EVENTO = iniciar("evento");
@@ -47,6 +41,7 @@ class GatewayRoutingTest {
 
     @DynamicPropertySource
     static void configurarUrls(DynamicPropertyRegistry registry) {
+        JwtTestKeys.publicProperty(registry);
         registry.add("TICKETYA_CLIENTE_URL", () -> url(CLIENTE));
         registry.add("TICKETYA_EVENTO_URL", () -> url(EVENTO));
         registry.add("TICKETYA_LUGAR_URL", () -> url(LUGAR));
@@ -199,6 +194,19 @@ class GatewayRoutingTest {
                 .jsonPath("$.status").isEqualTo("UP");
     }
 
+    @Test
+    void rechazaJwtFirmadoSinAudienciaAntesDeEnrutar() throws Exception {
+        Instant now = Instant.now();
+        String jwt = KEYS.sign(new JWTClaimsSet.Builder().issuer("ticketya")
+                .subject("cliente-prueba").claim("roles", "CLIENTE")
+                .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(120))).build());
+
+        webClient.get().uri("/ticket/clientes/cliente-prueba")
+                .headers(h -> h.setBearerAuth(jwt))
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
     private static String token() throws Exception {
         return token("CLIENTE");
     }
@@ -207,20 +215,14 @@ class GatewayRoutingTest {
         Instant ahora = Instant.now();
 
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                .issuer("ticketya")
+                .issuer("ticketya").audience("ticketya-api")
                 .subject("cliente-prueba")
-                .claim("roles", List.of(rol))
+                .claim("roles", rol)
                 .issueTime(Date.from(ahora))
                 .expirationTime(Date.from(ahora.plusSeconds(120)))
                 .build();
 
-        SignedJWT jwt = new SignedJWT(
-                new JWSHeader(JWSAlgorithm.HS256), claims);
-
-        jwt.sign(new MACSigner(
-                SECRET.getBytes(StandardCharsets.UTF_8)));
-
-        return jwt.serialize();
+        return KEYS.sign(claims);
     }
 
     private static HttpServer iniciar(String servicio) {

@@ -1,5 +1,6 @@
 package com.microserviciolugar;
 
+import com.ticketya.security.JwtTestKeys;
 import com.microserviciolugar.config.SecurityConfig;
 import com.microserviciolugar.controller.ReservaGeneralController;
 import com.microserviciolugar.security.InternoAuth;
@@ -20,10 +21,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(ReservaGeneralController.class)
 @Import({SecurityConfig.class, InternoAuth.class})
 @TestPropertySource(properties = {
-        "ticketya.jwt.secret=clave-jwt-para-pruebas-que-supera-32-bytes-2026",
         "ticketya.internal.key=clave-interna-prueba-2026"
 })
 class CancelacionReservaSecurityTest {
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void jwtKeyFiles(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        JwtTestKeys.publicProperty(registry);
+    }
 
     @Autowired private MockMvc mockMvc;
     @MockitoBean private ReservaGeneralService reservaGeneralService;
