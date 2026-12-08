@@ -77,7 +77,7 @@ paths:
       x-roles:
       - CLIENTE
       - ADMINISTRADOR
-      description: CLIENTE solo puede consultar su propia cuenta
+      description: Solo ADMINISTRADOR o CLIENTE cuyo subject coincide con el id solicitado.
   /clientes/preferencias:
     post:
       tags:
@@ -117,14 +117,18 @@ paths:
       x-roles:
       - CLIENTE
       - ADMINISTRADOR
-      description: CLIENTE solo puede guardar sus propias preferencias. Se almacenan en MongoDB
+      description: >
+        Solo ADMINISTRADOR o CLIENTE cuyo subject coincide con idCliente.
+        La titularidad persistida de una preferencia existente no se puede reasignar, ni por ADMINISTRADOR.
+        Se almacenan en MongoDB.
   /clientes/{id}/notificaciones:
     get:
       tags:
       - Cliente
       summary: Consultar bandeja de avisos
-      description: Devuelve lista vacia cuando no hay avisos, no envia email ni push. CLIENTE solo puede consultar su propia
-        bandeja
+      description: >
+        Devuelve lista vacia cuando no hay avisos, no envia email ni push.
+        Solo ADMINISTRADOR o CLIENTE cuyo subject coincide con el id solicitado.
       parameters:
       - name: id
         in: path
@@ -258,14 +262,15 @@ paths:
       x-roles:
       - CLIENTE
       - ADMINISTRADOR
-      description: CLIENTE solo puede modificar su propio email
+      description: Solo ADMINISTRADOR o CLIENTE cuyo subject coincide con el id solicitado.
   /clientes/{id}/recomendaciones:
     get:
       tags:
       - Cliente
       summary: Obtener recomendaciones
-      description: Recomendaciones simplificadas generadas a partir de las preferencias del cliente. CLIENTE solo puede consultar
-        sus propias recomendaciones
+      description: >
+        Recomendaciones simplificadas generadas a partir de las preferencias del cliente.
+        Solo ADMINISTRADOR o CLIENTE cuyo subject coincide con el id solicitado.
       parameters:
       - name: id
         in: path

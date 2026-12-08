@@ -30,7 +30,7 @@ public class ReservaGeneralController {
 
     /** Reservar N cupos generales durante 10 minutos. */
     @PostMapping("/sectores/generales/reservar")
-    @PreAuthorize("#datos['idCliente'] == authentication.name or hasRole('ADMINISTRADOR')")
+    @PreAuthorize("hasRole('ADMINISTRADOR') or (hasRole('CLIENTE') and #datos['idCliente'] == authentication.name)")
     public ResponseEntity<?> reservar(@RequestBody Map<String, Object> datos) {
         try {
             Long idSector = Long.valueOf(datos.get("idSector").toString());
@@ -51,7 +51,7 @@ public class ReservaGeneralController {
 
     /** Cancelar la reserva del cliente ante pago rechazado. */
     @DeleteMapping("/sectores/generales/reservas/{idReserva}")
-    @PreAuthorize("#idCliente == authentication.name or hasRole('ADMINISTRADOR') or @internoAuth.esInterna()")
+    @PreAuthorize("hasRole('ADMINISTRADOR') or (hasRole('CLIENTE') and #idCliente == authentication.name) or @internoAuth.esInterna()")
     public ResponseEntity<?> cancelar(@PathVariable Long idReserva,
                                      @RequestParam Long idSector,
                                      @RequestParam String idCliente) {

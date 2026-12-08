@@ -77,7 +77,7 @@ public class ClienteController {
     // ENDPOINT: Guardar preferencias de un cliente
     // POST http://localhost:8081/clientes/preferencias
     @PostMapping("/preferencias")
-    @PreAuthorize("#preferencias.idCliente == authentication.name or hasRole('ADMINISTRADOR')")
+    @PreAuthorize("hasRole('ADMINISTRADOR') or (hasRole('CLIENTE') and #preferencias.idCliente == authentication.name)")
     public ResponseEntity<PreferenciasEntity> guardarPreferencias(@RequestBody PreferenciasEntity preferencias) {
         PreferenciasEntity prefGuardada = preferenciasService.savePreferencia(preferencias);
         return new ResponseEntity<>(prefGuardada, HttpStatus.CREATED);
@@ -86,7 +86,7 @@ public class ClienteController {
     // Punto 10: recomendaciones personales y por clientes con gustos similares
     // GET http://localhost:8081/clientes/{id}/recomendaciones
     @GetMapping("/{id}/recomendaciones")
-    @PreAuthorize("#id == authentication.name or hasRole('ADMINISTRADOR')")
+    @PreAuthorize("hasRole('ADMINISTRADOR') or (hasRole('CLIENTE') and #id == authentication.name)")
     public ResponseEntity<?> obtenerRecomendaciones(@PathVariable String id) {
         try {
             List<EventoEntityDTO> recomendaciones = recomendacionService.obtenerRecomendaciones(id);
@@ -102,7 +102,7 @@ public class ClienteController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("#id == authentication.name or hasRole('ADMINISTRADOR')")
+    @PreAuthorize("hasRole('ADMINISTRADOR') or (hasRole('CLIENTE') and #id == authentication.name)")
     public ResponseEntity<ClienteResponse> obtenerCliente(
             @PathVariable String id) {
 
@@ -114,7 +114,7 @@ public class ClienteController {
     }
 
     @PatchMapping("/{id}/email")
-    @PreAuthorize("#id == authentication.name or hasRole('ADMINISTRADOR')")
+    @PreAuthorize("hasRole('ADMINISTRADOR') or (hasRole('CLIENTE') and #id == authentication.name)")
     public ResponseEntity<?> actualizarEmail(
             @PathVariable String id,
             @RequestBody java.util.Map<String, String> datos) {
@@ -170,7 +170,7 @@ public class ClienteController {
 
     // Bandeja de notificaciones que consulta el comprador desde el Gateway
     @GetMapping("/{id}/notificaciones")
-    @PreAuthorize("#id == authentication.name or hasRole('ADMINISTRADOR')")
+    @PreAuthorize("hasRole('ADMINISTRADOR') or (hasRole('CLIENTE') and #id == authentication.name)")
     public ResponseEntity<?> consultarNotificaciones(@PathVariable String id,
             @RequestParam(required = false) Integer pagina,
             @RequestParam(required = false) Integer tamano) {

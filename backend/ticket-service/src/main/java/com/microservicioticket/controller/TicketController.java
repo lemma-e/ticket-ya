@@ -57,7 +57,7 @@ public class TicketController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasRole('ADMINISTRADOR') or @permisosTicket.esDuenioTicket(#id, authentication.name)")
+    @PreAuthorize("hasRole('ADMINISTRADOR') or (hasRole('CLIENTE') and @permisosTicket.esDuenioTicket(#id, authentication.name))")
     public ResponseEntity<TicketEntity> obtener(@PathVariable Long id) {
         TicketEntity ticket = ticketService.obtenerTicket(id);
         return ticket != null ? ResponseEntity.ok(ticket) : ResponseEntity.notFound().build();
