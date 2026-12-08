@@ -60,7 +60,7 @@ paths:
       tags:
       - Evento
       summary: Listar eventos visibles al publico
-      description: No muestra borradores, suspendidos ni cancelados
+      description: Solo muestra eventos PUBLICADO y AGOTADO
       responses:
         '200':
           description: Operacion correcta
@@ -75,6 +75,14 @@ paths:
       tags:
       - Evento
       summary: Consultar evento por ID
+      description: >
+        PUBLICADO y AGOTADO son visibles sin JWT. Los demas estados solo son
+        visibles para el ORGANIZADOR propietario o un ADMINISTRADOR autenticado.
+        Un evento inexistente y uno no visible tienen la misma respuesta 404.
+        Una clave interna no otorga permisos en esta ruta publica.
+      security:
+      - {}
+      - bearerAuth: []
       parameters:
       - &id001
         name: id
@@ -90,13 +98,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Evento'
+        '401':
+          description: JWT presentado pero invalido
         '404':
-          description: Recurso no encontrado
-          content:
-            text/plain:
-              schema:
-                type: string
-              example: Operacion no permitida
+          description: Evento inexistente o no visible (sin cuerpo)
     put:
       tags:
       - Evento
@@ -157,6 +162,36 @@ paths:
       x-roles:
       - ORGANIZADOR
       description: Solo el organizador dueño puede modificar el borrador
+  /evento/interno/eventos/{id}:
+    get:
+      tags:
+      - Interno
+      summary: Consultar proyeccion interna de un evento por ID
+      description: >
+        Consulta sin cache de todos los estados para operaciones entre servicios.
+        No accesible mediante el Gateway; requiere X-TicketYa-Internal en Evento.
+        La clave compartida no identifica servicios individuales.
+      x-internal: true
+      servers:
+      - url: http://localhost:8082
+        description: Acceso directo de desarrollo entre microservicios
+      security:
+      - internalKey: []
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: Proyeccion minima necesaria para Ticket
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventoInterno'
+        '401':
+          description: Sin credencial interna valida
+        '403':
+          description: JWT presentado sin clave interna valida
+        '404':
+          description: Evento inexistente
   /evento/{id}/modificar-publicado:
     patch:
       tags:
@@ -693,6 +728,13 @@ paths:
       tags:
       - Evento
       summary: Listar participantes de un evento
+      description: >
+        Aplica la misma visibilidad que el detalle del evento. PUBLICADO y AGOTADO
+        son publicos. Los demas estados requieren ser el ORGANIZADOR propietario
+        o un ADMINISTRADOR autenticado.
+      security:
+      - {}
+      - bearerAuth: []
       parameters:
       - name: idEvento
         in: path
@@ -709,13 +751,15 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Participante'
+        '401':
+          description: JWT presentado pero invalido
         '404':
-          description: Recurso no encontrado
+          description: Evento inexistente o no visible
           content:
             text/plain:
               schema:
                 type: string
-              example: Operacion no permitida
+              example: Evento no encontrado
   /evento/buscar:
     get:
       tags:
@@ -878,7 +922,22 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: JWT obtenido mediante POST /clientes/login
+    internalKey:
+      type: apiKey
+      in: header
+      name: X-TicketYa-Internal
+      description: Credencial de comunicacion interna, nunca un token de usuario
   schemas:
+    EventoInterno:
+      type: object
+      properties:
+        id: { type: string }
+        nombre: { type: string }
+        fechaHora: { type: string }
+        estado: { type: string }
+        demanda: { type: string }
+        organizador: { type: string }
+      additionalProperties: false
     Evento:
       type: object
       properties:

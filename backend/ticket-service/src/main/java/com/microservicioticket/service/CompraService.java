@@ -162,7 +162,7 @@ public class CompraService {
 
     private void validarEventoYLimite(DatosCompra datos) {
         Map<String, Object> evento = restTemplate.getForObject(
-                URL_EVENTO + "/evento/" + datos.idEvento(), Map.class);
+                EventoInternoUri.detalle(URL_EVENTO, datos.idEvento()), Map.class);
         if (evento == null || !"PUBLICADO".equals(evento.get("estado"))) {
             throw new IllegalStateException("El evento no esta publicado");
         }

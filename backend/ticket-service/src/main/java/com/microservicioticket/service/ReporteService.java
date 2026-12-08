@@ -53,7 +53,7 @@ public class ReporteService {
         }
 
         // 1) Verificar que el evento exista y pertenezca al organizador.
-        Map<?, ?> evento = restTemplate.getForObject(urlEvento + "/evento/" + idEvento, Map.class);
+        Map<?, ?> evento = restTemplate.getForObject(EventoInternoUri.detalle(urlEvento, idEvento), Map.class);
         if (evento == null || evento.get("organizador") == null) {
             throw new IllegalStateException("No se pudo consultar el organizador del evento");
         }

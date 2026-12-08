@@ -15,6 +15,8 @@ import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.web.client.RestTemplate;
 import com.microServicioEvento.service.EventoBusquedaService;
@@ -83,12 +85,46 @@ public class EventoCacheTest {
     }
 
     @Test
-    void detalleSinCacheParaEvitarEstadosDesactualizadosEnCompras() {
-        EventoEntity evento = new EventoEntity();
-        when(eventoRepository.findById("e1")).thenReturn(Optional.of(evento));
+    void detalleSinCacheParaEvitarVisibilidadDesactualizada() {
+        EventoEntity publicado = new EventoEntity();
+        publicado.setEstado("PUBLICADO");
+        EventoEntity cancelado = new EventoEntity();
+        cancelado.setEstado("CANCELADO");
+        when(eventoRepository.findById("e1"))
+                .thenReturn(Optional.of(publicado), Optional.of(cancelado));
 
-        service.obtenerEvento("e1");
-        service.obtenerEvento("e1");
+        assertEquals(publicado, service.obtenerEvento("e1", null));
+        assertNull(service.obtenerEvento("e1", null));
+
+        verify(eventoRepository, times(2)).findById("e1");
+    }
+
+    @Test
+    void detalleNoReutilizaElPermisoDelOrganizadorEnOtraConsulta() {
+        EventoEntity borrador = new EventoEntity();
+        borrador.setEstado("BORRADOR");
+        borrador.setOrganizador("organizador-1");
+        when(eventoRepository.findById("e1")).thenReturn(Optional.of(borrador));
+        var propietario = new UsernamePasswordAuthenticationToken(
+                "organizador-1", null, List.of(new SimpleGrantedAuthority("ROLE_ORGANIZADOR")));
+
+        assertEquals(borrador, service.obtenerEvento("e1", propietario));
+        assertNull(service.obtenerEvento("e1", null));
+
+        verify(eventoRepository, times(2)).findById("e1");
+    }
+
+    @Test
+    void consultaInternaSinCacheParaNoReutilizarEstadoDeVenta() {
+        EventoEntity publicado = new EventoEntity();
+        publicado.setEstado("PUBLICADO");
+        EventoEntity cancelado = new EventoEntity();
+        cancelado.setEstado("CANCELADO");
+        when(eventoRepository.findById("e1"))
+                .thenReturn(Optional.of(publicado), Optional.of(cancelado));
+
+        assertEquals("PUBLICADO", service.obtenerEventoInterno("e1").orElseThrow().estado());
+        assertEquals("CANCELADO", service.obtenerEventoInterno("e1").orElseThrow().estado());
 
         verify(eventoRepository, times(2)).findById("e1");
     }

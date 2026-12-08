@@ -1,13 +1,18 @@
 package com.microservicioticket.controller;
 
 import com.microservicioticket.entity.TicketEntity;
+import com.microservicioticket.dto.TicketEventoDTO;
 import com.ticketya.http.Paginacion;
 import com.microservicioticket.service.TicketService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.HttpStatusCodeException;
 import java.util.NoSuchElementException;
@@ -54,6 +59,24 @@ public class TicketController {
     public ResponseEntity<TicketEntity> obtener(@PathVariable Long id) {
         TicketEntity ticket = ticketService.obtenerTicket(id);
         return ticket != null ? ResponseEntity.ok(ticket) : ResponseEntity.notFound().build();
+    }
+
+    /** Resumen restringido al titular de la entrada o un administrador. */
+    @GetMapping("/{id}/evento")
+    @PreAuthorize("hasAnyRole('CLIENTE', 'ADMINISTRADOR')")
+    public ResponseEntity<TicketEventoDTO> obtenerEventoDeTicket(
+            @PathVariable Long id, Authentication autenticacion) {
+        try {
+            return ResponseEntity.of(ticketService.obtenerEventoDeTicket(id, autenticacion));
+        } catch (AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        } catch (HttpClientErrorException.NotFound e) {
+            return ResponseEntity.notFound().build();
+        } catch (ResourceAccessException e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        } catch (RestClientException e) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).build();
+        }
     }
 
     /**

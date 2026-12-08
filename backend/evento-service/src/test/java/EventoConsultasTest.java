@@ -63,7 +63,7 @@ class EventoConsultasTest {
                 .thenReturn(List.of(p1, p2));
 
         assertEquals(List.of(p2, p1),
-                eventoService.participantesDelEvento("e1"));
+                eventoService.participantesDelEvento("e1", null));
 
         verify(participanteRepository)
                 .findAllById(List.of("p2", "p1", "p3"));
@@ -80,7 +80,7 @@ class EventoConsultasTest {
         when(eventoParticipanteRepository.findByIdEvento("e1"))
                 .thenReturn(List.of());
 
-        assertTrue(eventoService.participantesDelEvento("e1").isEmpty());
+        assertTrue(eventoService.participantesDelEvento("e1", null).isEmpty());
 
         verifyNoInteractions(participanteRepository);
     }

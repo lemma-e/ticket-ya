@@ -85,7 +85,7 @@ class CancelacionEventoAuthorizationTest {
 
         InOrder orden = inOrder(restTemplate, ticketRepository);
         orden.verify(restTemplate).getForObject(argThat((URI uri) ->
-                uri.getPath().endsWith("/evento/" + EVENTO)), eq(Map.class));
+                uri.getPath().equals("/evento/interno/eventos/" + EVENTO)), eq(Map.class));
         orden.verify(ticketRepository).findByIdEventoOrderByIdAsc(EVENTO);
         sinMutaciones();
     }
@@ -250,7 +250,7 @@ class CancelacionEventoAuthorizationTest {
 
     private void simularEvento(Map<String, Object> evento) {
         when(restTemplate.getForObject(argThat((URI uri) ->
-                uri != null && uri.getPath().endsWith("/evento/" + EVENTO)), eq(Map.class)))
+                uri != null && uri.getPath().equals("/evento/interno/eventos/" + EVENTO)), eq(Map.class)))
                 .thenReturn(evento);
     }
 

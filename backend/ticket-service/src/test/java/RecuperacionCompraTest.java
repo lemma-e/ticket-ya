@@ -2,6 +2,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import com.microservicioticket.dto.PrecioSectorResponse;
+import java.net.URI;
 import java.math.BigDecimal;
 import com.microservicioticket.Repository.CompraRepository;
 import com.microservicioticket.Repository.TicketRepository;
@@ -107,7 +108,8 @@ class RecuperacionCompraTest {
         request.setCantidad(1);
         request.setMedioPago("TARJETA");
         when(compraRepository.findByClaveIdempotencia(anyString())).thenReturn(Optional.empty());
-        when(restTemplate.getForObject(contains("/evento/"), eq(Map.class)))
+        when(restTemplate.getForObject(argThat((URI uri) ->
+                uri != null && "/evento/interno/eventos/evento-1".equals(uri.getPath())), eq(Map.class)))
                 .thenReturn(Map.of("estado", "PUBLICADO", "demanda", "BAJA"));
         when(restTemplate.getForObject(contains("/precio"), eq(PrecioSectorResponse.class)))
                 .thenReturn(new PrecioSectorResponse(new BigDecimal("10000.00")));

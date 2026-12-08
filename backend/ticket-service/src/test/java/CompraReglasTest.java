@@ -2,6 +2,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import com.microservicioticket.dto.PrecioSectorResponse;
+import java.net.URI;
 import java.math.BigDecimal;
 import com.microservicioticket.Repository.CompraRepository;
 import com.microservicioticket.Repository.TicketRepository;
@@ -71,7 +72,8 @@ class CompraReglasTest {
     void quintoTicketParaUnClienteEsRechazadoAntesDeCobrar(){
         bloqueoCliente();
         when(compraRepository.findByClaveIdempotencia(anyString())).thenReturn(Optional.empty());
-        when(restTemplate.getForObject(contains("8082"),eq(Map.class))).thenReturn(Map.of("estado","PUBLICADO"));
+        when(restTemplate.getForObject(argThat((URI uri) ->
+                uri != null && "/evento/interno/eventos/evento-1".equals(uri.getPath())), eq(Map.class))).thenReturn(Map.of("estado","PUBLICADO"));
         when(ticketRepository.contarActivos("cliente-1","evento-1")).thenReturn(4L);
         assertThrows(IllegalStateException.class, () -> service.comprar(compra()));
         verifyNoInteractions(pagoMockService);
@@ -81,7 +83,8 @@ class CompraReglasTest {
     void pagoRechazadoLiberaReservaNumerada(){
         bloqueoCliente();
         when(compraRepository.findByClaveIdempotencia(anyString())).thenReturn(Optional.empty());
-        when(restTemplate.getForObject(contains("8082"),eq(Map.class))).thenReturn(Map.of("estado","PUBLICADO"));
+        when(restTemplate.getForObject(argThat((URI uri) ->
+                uri != null && "/evento/interno/eventos/evento-1".equals(uri.getPath())), eq(Map.class))).thenReturn(Map.of("estado","PUBLICADO"));
         when(restTemplate.getForObject(contains("/precio"),eq(PrecioSectorResponse.class))).thenReturn(new PrecioSectorResponse(new BigDecimal("15000.00")));
         // El mock no devuelve una respuesta de validacion pero no produce error.
         when(pagoMockService.procesarPago("cliente-1",new BigDecimal("15000.00"))).thenReturn(false);
@@ -167,7 +170,8 @@ class CompraReglasTest {
     private void prepararCompraNumeradaValida() {
         bloqueoCliente();
         when(compraRepository.findByClaveIdempotencia(anyString())).thenReturn(Optional.empty());
-        when(restTemplate.getForObject(contains("/evento/"), eq(Map.class)))
+        when(restTemplate.getForObject(argThat((URI uri) ->
+                uri != null && "/evento/interno/eventos/evento-1".equals(uri.getPath())), eq(Map.class)))
                 .thenReturn(Map.of("estado", "PUBLICADO", "demanda", "BAJA"));
         when(restTemplate.getForObject(contains("/precio"), eq(PrecioSectorResponse.class)))
                 .thenReturn(new PrecioSectorResponse(new BigDecimal("15000.00")));

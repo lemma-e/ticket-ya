@@ -12,6 +12,7 @@ import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
 
+import java.net.URI;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,7 +34,8 @@ class ColaServiceTest {
     }
 
     private void eventoPublicado(String demanda) {
-        when(restTemplate.getForObject(anyString(), eq(Map.class)))
+        when(restTemplate.getForObject(argThat((URI uri) ->
+                uri != null && "/evento/interno/eventos/evento-1".equals(uri.getPath())), eq(Map.class)))
                 .thenReturn(Map.of("estado", "PUBLICADO", "demanda", demanda));
     }
 
@@ -64,10 +66,12 @@ class ColaServiceTest {
 
     @Test
     void noPermiteFilaEnEventoSinPublicar() {
-        when(restTemplate.getForObject(anyString(), eq(Map.class)))
+        when(restTemplate.getForObject(argThat((URI uri) ->
+                uri != null && "/evento/interno/eventos/evento-1".equals(uri.getPath())), eq(Map.class)))
                 .thenReturn(Map.of("estado", "BORRADOR", "demanda", "ALTA"));
         assertThrows(IllegalStateException.class,
                 () -> colaService.entrar("evento-1", "cliente-1"));
+        verifyNoInteractions(redisTemplate);
     }
 
     @Test
