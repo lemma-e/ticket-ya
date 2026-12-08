@@ -6,6 +6,8 @@ import com.microserviciolugar.entity.LugarEntity;
 import com.microserviciolugar.entity.SectorEntity;
 import com.microserviciolugar.service.LugarService;
 import com.microserviciolugar.dto.ReservaAsientoRequest;
+import com.microserviciolugar.dto.CrearLugarRequest;
+import com.microserviciolugar.dto.CrearSectorRequest;
 import com.microserviciolugar.exception.ReservaAsientoException;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,9 +34,13 @@ public class LugarController {
     // --- GESTIÓN DE RECINTOS (LUGAR) ---
     @PostMapping
     @PreAuthorize("hasRole('ADMINISTRADOR')")
-    public ResponseEntity<LugarEntity> crearLugar(@RequestBody LugarEntity lugar) {
-        LugarEntity nuevoLugar = lugarService.guardarLugar(lugar);
-        return new ResponseEntity<>(nuevoLugar, HttpStatus.CREATED);
+    public ResponseEntity<?> crearLugar(@RequestBody CrearLugarRequest solicitud) {
+        try {
+            LugarEntity nuevoLugar = lugarService.guardarLugar(solicitud);
+            return ResponseEntity.status(HttpStatus.CREATED).body(nuevoLugar);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 
     /**
@@ -78,9 +84,9 @@ public class LugarController {
 
     @PostMapping("/sectores")
     @PreAuthorize("hasRole('ADMINISTRADOR')")
-    public ResponseEntity<?> crearSector(@RequestBody SectorEntity sector) {
+    public ResponseEntity<?> crearSector(@RequestBody CrearSectorRequest solicitud) {
         try {
-            SectorEntity nuevoSector = lugarService.guardarSector(sector);
+            SectorEntity nuevoSector = lugarService.guardarSector(solicitud);
             return ResponseEntity.status(HttpStatus.CREATED).body(nuevoSector);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());

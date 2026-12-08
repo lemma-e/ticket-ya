@@ -24,7 +24,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Lugar'
+              $ref: '#/components/schemas/LugarCreacion'
             example:
               nombre: Estadio Municipal
               direccion: Av. Principal 1200
@@ -39,7 +39,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Lugar'
         '400':
-          description: Datos invalidos o solicitud incorrecta
+          description: Datos invalidos, referencia invalida o propiedades de creacion no permitidas
           content:
             text/plain:
               schema:
@@ -52,7 +52,6 @@ paths:
       security:
       - bearerAuth: []
       x-roles:
-      - ORGANIZADOR
       - ADMINISTRADOR
     get:
       tags:
@@ -107,7 +106,6 @@ paths:
       security:
       - bearerAuth: []
       x-roles:
-      - ORGANIZADOR
       - ADMINISTRADOR
   /lugares/buscarPorCiudad:
     get:
@@ -205,7 +203,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Sector'
+              $ref: '#/components/schemas/SectorCreacion'
             example:
               lugar:
                 id: 1
@@ -222,7 +220,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Sector'
         '400':
-          description: Datos invalidos o solicitud incorrecta
+          description: Datos invalidos, referencia invalida o propiedades de creacion no permitidas
           content:
             text/plain:
               schema:
@@ -235,7 +233,6 @@ paths:
       security:
       - bearerAuth: []
       x-roles:
-      - ORGANIZADOR
       - ADMINISTRADOR
   /lugares/asientos:
     post:
@@ -276,7 +273,6 @@ paths:
       security:
       - bearerAuth: []
       x-roles:
-      - ORGANIZADOR
       - ADMINISTRADOR
   /lugares/sectores/{idSector}/asientos:
     get:
@@ -808,6 +804,57 @@ components:
       bearerFormat: JWT
       description: JWT obtenido mediante POST /clientes/login
   schemas:
+    LugarCreacion:
+      type: object
+      additionalProperties: false
+      description: Alta de recinto. El servidor genera el ID; no se acepta en la solicitud.
+      properties:
+        nombre: *id002
+        direccion: *id002
+        ciudad: *id002
+        latitud:
+          type: number
+          format: double
+        longitud:
+          type: number
+          format: double
+    SectorCreacion:
+      type: object
+      additionalProperties: false
+      required:
+      - lugar
+      description: Alta de sector. El lugar debe existir; ID del sector y contadores son controlados por el servidor.
+      properties:
+        lugar:
+          type: object
+          additionalProperties: false
+          required:
+          - id
+          properties:
+            id:
+              description: Identificador entero positivo de un lugar existente; se conserva la representacion textual entera de Postman.
+              oneOf:
+              - type: integer
+                format: int64
+                minimum: 1
+              - type: string
+                pattern: '^[+]?[0-9]+$'
+        idEvento: *id002
+        nombre: *id002
+        tipo:
+          type: string
+          enum:
+          - NUMERADO
+          - NO_NUMERADO
+          default: NUMERADO
+        cupos:
+          type: integer
+          format: int32
+        precio:
+          type: number
+          multipleOf: 0.01
+          nullable: true
+          description: Puede estar sin configurar en un sector numerado; en uno general debe ser positivo.
     Lugar:
       type: object
       properties:
