@@ -2,6 +2,7 @@ package com.microServicioEvento.service;
 
 import com.microServicioEvento.dto.BusquedaEventoFiltro;
 import com.microServicioEvento.dto.EventoBusquedaDTO;
+import com.microServicioEvento.dto.EventoInternoDTO;
 import com.microServicioEvento.entity.CambioAvisoEntity;
 import com.microServicioEvento.entity.EventoEntity;
 import com.microServicioEvento.entity.EventoParticipanteEntity;
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
@@ -281,8 +283,36 @@ public class EventoService {
         return eventoRepository.save(evento);
     }
 
-    public EventoEntity obtenerEvento(String id) {
-        return eventoRepository.findById(id).orElse(null);
+    /** Consulta sin cache: la visibilidad depende del estado y de la identidad actual. */
+    public EventoEntity obtenerEvento(String id, Authentication autenticacion) {
+        return eventoRepository.findById(id)
+                .filter(evento -> esVisible(evento, autenticacion))
+                .orElse(null);
+    }
+
+    /** Sin cache: los consumidores internos necesitan el estado actual, incluso CANCELADO. */
+    public Optional<EventoInternoDTO> obtenerEventoInterno(String id) {
+        return eventoRepository.findById(id).map(evento -> new EventoInternoDTO(
+                evento.getId(), evento.getNombre(), evento.getFechaHora(),
+                evento.getEstado(), evento.getDemanda(), evento.getOrganizador()));
+    }
+
+    private boolean esVisible(EventoEntity evento, Authentication autenticacion) {
+        // Solo estos estados son publicos. Un estado nulo o nuevo no publica el evento.
+        if ("PUBLICADO".equals(evento.getEstado()) || "AGOTADO".equals(evento.getEstado())) {
+            return true;
+        }
+        if (autenticacion == null || !autenticacion.isAuthenticated()
+                || vacio(autenticacion.getName())) {
+            return false;
+        }
+        if (autenticacion.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMINISTRADOR".equals(a.getAuthority()))) {
+            return true;
+        }
+        return autenticacion.getName().equals(evento.getOrganizador())
+                && autenticacion.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ORGANIZADOR".equals(a.getAuthority()));
     }
 
     public List<EventoEntity> eventosDelOrganizador(String idOrganizador) {
@@ -363,8 +393,11 @@ public class EventoService {
         eventoParticipanteRepository.delete(relacion);
     }
 
-    public List<ParticipanteEntity> participantesDelEvento(String idEvento) {
-        buscarObligatorio(idEvento);
+    public List<ParticipanteEntity> participantesDelEvento(String idEvento, Authentication autenticacion) {
+        // No consultar relaciones antes de autorizar el evento al que pertenecen.
+        if (obtenerEvento(idEvento, autenticacion) == null) {
+            throw new NoSuchElementException("Evento no encontrado");
+        }
 
         List<EventoParticipanteEntity> relaciones =
                 eventoParticipanteRepository.findByIdEvento(idEvento);

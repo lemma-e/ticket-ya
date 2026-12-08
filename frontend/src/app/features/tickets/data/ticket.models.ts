@@ -1,3 +1,5 @@
+import { EventState } from '../../events/data/event.models';
+
 export interface TicketEntry {
   id: number;
   idCompra: number | null;
@@ -12,4 +14,11 @@ export interface TicketEntry {
   estadoDevolucion: string;
   idAdministradorRevision: string | null;
   fechaRevision: string | null;
+}
+
+export interface TicketEventSummary {
+  id: string;
+  nombre: string;
+  fechaHora: string;
+  estado: EventState;
 }

@@ -24,6 +24,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 
 @SpringBootTest(
         classes = GatewayServiceApplication.class,
@@ -127,6 +128,26 @@ class GatewayRoutingTest {
     }
 
     @Test
+    void endpointInternoEventoNoEsPublicoAunqueSeEnvieClaveInterna() {
+        webClient.get()
+                .uri("/evento/interno/eventos/evento-1")
+                .header("X-TicketYa-Internal", "fixture-interna-s03-02")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void endpointInternoEventoBloqueadoParaAdministradorConClaveInterna() throws Exception {
+        String jwt = token("ADMINISTRADOR");
+        webClient.get()
+                .uri("/evento/interno/eventos/evento-1")
+                .headers(h -> h.setBearerAuth(jwt))
+                .header("X-TicketYa-Internal", "fixture-interna-s03-02")
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
+    @Test
     void eliminaCabecerasFalsificadasYPropagaTraceId() {
         webClient.get()
                 .uri("/evento")
@@ -179,11 +200,16 @@ class GatewayRoutingTest {
     }
 
     private static String token() throws Exception {
+        return token("CLIENTE");
+    }
+
+    private static String token(String rol) throws Exception {
         Instant ahora = Instant.now();
 
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .issuer("ticketya")
                 .subject("cliente-prueba")
+                .claim("roles", List.of(rol))
                 .issueTime(Date.from(ahora))
                 .expirationTime(Date.from(ahora.plusSeconds(120)))
                 .build();

@@ -51,7 +51,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         // Estas rutas solo aceptan la clave privada entre microservicios
-                        .requestMatchers("/evento/interno/**")
+                        .requestMatchers("/evento/interno", "/evento/interno/**")
                         .access((usuario, contexto) -> new AuthorizationDecision(esInterna(contexto.getRequest().getHeader("X-TicketYa-Internal"))))
                         .requestMatchers(HttpMethod.GET, "/evento/organizador/**", "/evento/admin/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/evento", "/evento/**").permitAll()

@@ -1,20 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
+import { catchError, finalize, forkJoin, map, of, switchMap } from 'rxjs';
 import { AuthStore } from '../../../core/auth/auth.store';
-import { EventDetail } from '../../events/data/event.models';
-import { EventService } from '../../events/data/event.service';
-import { TicketEntry } from '../data/ticket.models';
+import { TicketEntry, TicketEventSummary } from '../data/ticket.models';
 import { TicketsService } from '../data/tickets.service';
 
 @Injectable()
 export class TicketsStore {
   private readonly authStore = inject(AuthStore);
   private readonly ticketsService = inject(TicketsService);
-  private readonly eventService = inject(EventService);
 
   readonly tickets = signal<TicketEntry[]>([]);
-  readonly events = signal<Record<string, EventDetail>>({});
+  readonly events = signal<ReadonlyMap<string, TicketEventSummary>>(new Map());
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
 
@@ -31,7 +28,7 @@ export class TicketsStore {
     this.loading.set(true);
     this.error.set(null);
     this.tickets.set([]);
-    this.events.set({});
+    this.events.set(new Map());
 
     this.ticketsService
       .getByClient(idCliente)
@@ -39,25 +36,35 @@ export class TicketsStore {
         switchMap((tickets) => {
           this.tickets.set(tickets);
 
-          const eventIds = [...new Set(tickets.map((ticket) => ticket.idEvento))];
+          const byEvent = new Map<string, TicketEntry>();
+          for (const ticket of tickets) {
+            if (!byEvent.has(ticket.idEvento)) {
+              byEvent.set(ticket.idEvento, ticket);
+            }
+          }
 
-          if (eventIds.length === 0) {
-            return of([] as (EventDetail | null)[]);
+          if (byEvent.size === 0) {
+            return of([] as (TicketEventSummary | null)[]);
           }
 
           return forkJoin(
-            eventIds.map((id) => this.eventService.getById(id).pipe(catchError(() => of(null))))
+            [...byEvent.values()].map((ticket) =>
+              this.ticketsService.getEventSummary(ticket.id).pipe(
+                map((event) => (event.id === ticket.idEvento ? event : null)),
+                catchError(() => of(null))
+              )
+            )
           );
         }),
         finalize(() => this.loading.set(false))
       )
       .subscribe({
         next: (events) => {
-          const byId: Record<string, EventDetail> = {};
+          const byId = new Map<string, TicketEventSummary>();
 
           for (const event of events) {
             if (event) {
-              byId[event.id] = event;
+              byId.set(event.id, event);
             }
           }
 
@@ -74,7 +81,7 @@ export class TicketsStore {
       });
   }
 
-  eventFor(ticket: TicketEntry): EventDetail | null {
-    return this.events()[ticket.idEvento] ?? null;
+  eventFor(ticket: TicketEntry): TicketEventSummary | null {
+    return this.events().get(ticket.idEvento) ?? null;
   }
 }

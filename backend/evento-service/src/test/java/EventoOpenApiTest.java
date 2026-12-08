@@ -46,6 +46,45 @@ class EventoOpenApiTest {
                 List.of("nombre", "descripcion", "fechaHora")));
     }
 
+    @Test
+    void documentaVisibilidadConJwtOpcionalYRecursosOcultos() throws Exception {
+        Map<?, ?> contrato;
+        try (Reader reader = Files.newBufferedReader(contrato())) {
+            contrato = new Yaml().load(reader);
+        }
+
+        Map<?, ?> paths = mapa(contrato.get("paths"));
+        for (String ruta : List.of("/evento/{id}", "/evento/{idEvento}/participantes")) {
+            Map<?, ?> get = mapa(mapa(paths.get(ruta)).get("get"));
+            assertEquals(List.of(Map.of(), Map.of("bearerAuth", List.of())), get.get("security"));
+            assertTrue(mapa(get.get("responses")).keySet().containsAll(List.of("200", "401", "404")));
+            String descripcion = (String) get.get("description");
+            assertTrue(descripcion.contains("PUBLICADO") && descripcion.contains("AGOTADO"));
+            assertTrue(descripcion.contains("ORGANIZADOR") && descripcion.contains("ADMINISTRADOR"));
+        }
+    }
+
+    @Test
+    void documentaRutaInternaConClaveYProyeccionLimitada() throws Exception {
+        Map<?, ?> contrato;
+        try (Reader reader = Files.newBufferedReader(contrato())) {
+            contrato = new Yaml().load(reader);
+        }
+
+        Map<?, ?> get = mapa(mapa(mapa(contrato.get("paths"))
+                .get("/evento/interno/eventos/{id}")).get("get"));
+        assertEquals(Boolean.TRUE, get.get("x-internal"));
+        assertEquals(List.of(Map.of("internalKey", List.of())), get.get("security"));
+        assertTrue(mapa(get.get("responses")).keySet().containsAll(List.of("200", "401", "403", "404")));
+        Map<?, ?> componentes = mapa(contrato.get("components"));
+        Map<?, ?> clave = mapa(mapa(componentes.get("securitySchemes")).get("internalKey"));
+        assertEquals("X-TicketYa-Internal", clave.get("name"));
+        assertEquals("apiKey", clave.get("type"));
+        Map<?, ?> schema = mapa(mapa(componentes.get("schemas")).get("EventoInterno"));
+        assertEquals(java.util.Set.of("id", "nombre", "fechaHora", "estado", "demanda", "organizador"),
+                mapa(schema.get("properties")).keySet());
+    }
+
     private void verificarParametro(List<?> parametros, String nombre, String ubicacion) {
         assertTrue(parametros.stream().map(this::mapa).anyMatch(p ->
                 nombre.equals(p.get("name")) && ubicacion.equals(p.get("in"))

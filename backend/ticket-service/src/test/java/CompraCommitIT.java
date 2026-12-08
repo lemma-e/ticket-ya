@@ -20,6 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 
+import java.net.URI;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -79,7 +80,7 @@ class CompraCommitIT {
         confirmaciones.clear();
         retirosFila.clear();
 
-        when(restTemplate.getForObject(endsWith("/evento/" + EVENTO), eq(Map.class)))
+        when(restTemplate.getForObject(argThat((URI uri) -> uri != null && uri.getPath().equals("/evento/interno/eventos/" + EVENTO)), eq(Map.class)))
                 .thenReturn(Map.of("estado", "PUBLICADO", "demanda", "ALTA"));
         when(restTemplate.getForObject(endsWith("/precio?idEvento=" + EVENTO),
                 eq(PrecioSectorResponse.class)))

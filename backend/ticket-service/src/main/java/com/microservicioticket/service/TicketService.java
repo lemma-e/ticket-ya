@@ -1,21 +1,28 @@
 package com.microservicioticket.service;
 
 import com.microservicioticket.entity.TicketEntity;
+import com.microservicioticket.dto.TicketEventoDTO;
 import com.ticketya.http.Paginacion;
 import org.springframework.data.domain.PageRequest;
 import java.util.Locale;
 import com.microservicioticket.Repository.TicketRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.Map;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
+import java.util.Set;
 
 import com.microservicioticket.Repository.CompraRepository;
 import com.microservicioticket.entity.CompraEntity;
@@ -37,6 +44,55 @@ public class TicketService {
 
     public TicketEntity obtenerTicket(Long id) {
         return ticketRepository.findById(id).orElse(null);
+    }
+
+    /** El vinculo con Evento se toma del ticket persistido, nunca del solicitante. */
+    public Optional<TicketEventoDTO> obtenerEventoDeTicket(Long id, Authentication autenticacion) {
+        if (autenticacion == null || !autenticacion.isAuthenticated()
+                || autenticacion.getName() == null || autenticacion.getName().isBlank()) {
+            throw new AccessDeniedException("Identidad no autorizada");
+        }
+        boolean administrador = autenticacion.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMINISTRADOR".equals(a.getAuthority()));
+        boolean cliente = autenticacion.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_CLIENTE".equals(a.getAuthority()));
+        if (!administrador && !cliente) {
+            throw new AccessDeniedException("Rol no autorizado");
+        }
+
+        TicketEntity ticket = ticketRepository.findById(id).orElse(null);
+        if (ticket == null || (!administrador && !autenticacion.getName().equals(ticket.getIdCliente()))) {
+            return Optional.empty();
+        }
+
+        // La titularidad de la entrada, incluso historica o devuelta, habilita solo esta lectura.
+        // No modifica las reglas de confirmacion de compra, QR ni reintegros.
+        String idEvento = ticket.getIdEvento();
+        if (idEvento == null || idEvento.isBlank() || ".".equals(idEvento) || "..".equals(idEvento)) {
+            return Optional.empty();
+        }
+        Map<?, ?> evento = restTemplate.getForObject(
+                EventoInternoUri.detalle(URL_EVENTO, idEvento), Map.class);
+        if (evento == null || !idEvento.equals(evento.get("id"))
+                || !(evento.get("estado") instanceof String estado)
+                || !Set.of("BORRADOR", "PUBLICADO", "AGOTADO", "SUSPENDIDO", "CANCELADO", "FINALIZADO")
+                        .contains(estado)) {
+            throw new RestClientException("Respuesta de Evento no valida");
+        }
+        // Un borrador nunca se expone a un comprador por una relacion inconsistente.
+        if (!administrador && "BORRADOR".equals(estado)) {
+            return Optional.empty();
+        }
+        if (!(evento.get("nombre") instanceof String nombre) || nombre.isBlank()
+                || !(evento.get("fechaHora") instanceof String fechaHora)) {
+            throw new RestClientException("Respuesta de Evento no valida");
+        }
+        try {
+            LocalDateTime.parse(fechaHora);
+        } catch (DateTimeParseException ex) {
+            throw new RestClientException("Respuesta de Evento no valida", ex);
+        }
+        return Optional.of(new TicketEventoDTO(idEvento, nombre, fechaHora, estado));
     }
 
     public List<TicketEntity> obtenerTicketsCliente(String idCliente) {
@@ -86,8 +142,8 @@ public class TicketService {
             throw new RuntimeException("El ticket ya tiene una solicitud de devolucion");
         }
         // 4) Consultar la fecha del evento
-        String urlEvento = URL_EVENTO + "/evento/" + ticket.getIdEvento();
-        Map<String, Object> evento = restTemplate.getForObject(urlEvento, Map.class);
+        Map<String, Object> evento = restTemplate.getForObject(
+                EventoInternoUri.detalle(URL_EVENTO, ticket.getIdEvento()), Map.class);
         if (evento == null || evento.get("fechaHora") == null) {
             throw new RuntimeException("No se pudo consultar la fecha del evento");
         }
@@ -276,7 +332,7 @@ public class TicketService {
 
         // consultar que el evento siga habilitado
         Map<?, ?> evento = restTemplate.getForObject(
-                URL_EVENTO + "/evento/" + idEvento, Map.class);
+                EventoInternoUri.detalle(URL_EVENTO, idEvento), Map.class);
         if (evento == null || !idEvento.equals(evento.get("id"))) {
             throw new IllegalStateException("No se pudo validar el evento");
         }

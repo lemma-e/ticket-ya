@@ -34,7 +34,7 @@ public class ColaService {
         validarDatos(idEvento, idCliente);
 
         Map<String, Object> evento = restTemplate.getForObject(
-                URL_EVENTO + "/evento/" + idEvento, Map.class);
+                EventoInternoUri.detalle(URL_EVENTO, idEvento), Map.class);
         if (evento == null || !"PUBLICADO".equals(evento.get("estado"))) {
             throw new IllegalStateException("El evento no esta publicado");
         }

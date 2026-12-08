@@ -3,6 +3,7 @@ package com.microServicioEvento.controller;
 import com.microServicioEvento.entity.EventoEntity;
 import com.microServicioEvento.dto.BusquedaEventoFiltro;
 import com.microServicioEvento.dto.EventoBusquedaDTO;
+import com.microServicioEvento.dto.EventoInternoDTO;
 import com.microServicioEvento.entity.EventoParticipanteEntity;
 import com.microServicioEvento.entity.ParticipanteEntity;
 import com.microServicioEvento.service.EventoService;
@@ -11,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 
 import java.util.List;
 
@@ -102,9 +104,15 @@ public class EventoController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<EventoEntity> obtener(@PathVariable String id) {
-        EventoEntity evento = eventoService.obtenerEvento(id);
+    public ResponseEntity<EventoEntity> obtener(@PathVariable String id, Authentication autenticacion) {
+        EventoEntity evento = eventoService.obtenerEvento(id, autenticacion);
         return evento != null ? ResponseEntity.ok(evento) : ResponseEntity.notFound().build();
+    }
+
+    /** Solo accesible con la clave interna; el Gateway bloquea el prefijo. */
+    @GetMapping("/interno/eventos/{id}")
+    public ResponseEntity<EventoInternoDTO> obtenerInterno(@PathVariable String id) {
+        return ResponseEntity.of(eventoService.obtenerEventoInterno(id));
     }
 
     @GetMapping("/organizador/{idOrganizador}")
@@ -149,8 +157,9 @@ public class EventoController {
     }
 
     @GetMapping("/{idEvento}/participantes")
-    public ResponseEntity<List<ParticipanteEntity>> participantesDelEvento(@PathVariable String idEvento) {
-        return ResponseEntity.ok(eventoService.participantesDelEvento(idEvento));
+    public ResponseEntity<List<ParticipanteEntity>> participantesDelEvento(
+            @PathVariable String idEvento, Authentication autenticacion) {
+        return ResponseEntity.ok(eventoService.participantesDelEvento(idEvento, autenticacion));
     }
 
     /** Punto 9: filtros combinables y orden por fecha, precio o relevancia. */

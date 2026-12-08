@@ -13,6 +13,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.client.RestTemplate;
 
+import java.net.URI;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -28,7 +29,7 @@ class ReporteServiceTest {
     @Mock private RestTemplate restTemplate;
 
     private ReporteService service;
-    private static final String EVENTO_URL = "http://localhost:8082/evento/evento-1";
+    private static final URI EVENTO_URL = URI.create("http://localhost:8082/evento/interno/eventos/evento-1");
     private static final String LUGAR_URL =
             "http://localhost:8083/lugares/interno/reportes/eventos/evento-1/sectores";
 

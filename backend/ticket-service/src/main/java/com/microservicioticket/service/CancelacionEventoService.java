@@ -10,7 +10,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
-import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
 import java.util.ArrayList;
@@ -45,7 +44,7 @@ public class CancelacionEventoService {
 
         // 1) Validar el estado actual del evento para evitar reintegros arbitrarios
         Map<String, Object> evento = restTemplate.getForObject(
-                URL_EVENTO + "/evento/" + idEvento, Map.class);
+                EventoInternoUri.detalle(URL_EVENTO, idEvento), Map.class);
         if (evento == null || !"CANCELADO".equals(evento.get("estado"))) {
             throw new IllegalStateException("El evento no esta cancelado");
         }
@@ -157,11 +156,7 @@ public class CancelacionEventoService {
     }
 
     private void verificarTitularidad(String idEvento, String solicitante) {
-        URI uri = UriComponentsBuilder.fromUriString(URL_EVENTO)
-                .pathSegment("evento", "{idEvento}")
-                .encode()
-                .buildAndExpand(idEvento)
-                .toUri();
+        URI uri = EventoInternoUri.detalle(URL_EVENTO, idEvento);
 
         Map<?, ?> evento = restTemplate.getForObject(uri, Map.class);
         if (evento == null || !idEvento.equals(evento.get("id"))

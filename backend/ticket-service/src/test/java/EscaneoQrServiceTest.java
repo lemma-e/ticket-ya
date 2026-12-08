@@ -9,6 +9,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 
+import java.net.URI;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -28,7 +29,7 @@ import org.junit.jupiter.params.provider.NullSource;
 public class    EscaneoQrServiceTest {
     private static final String QR = "TICKETYA-QR-PRUEBA";
     private static final String EVENTO = "evento-1";
-    private static final String URL = "http://localhost:8082/evento/" + EVENTO;
+    private static final URI URL = URI.create("http://localhost:8082/evento/interno/eventos/" + EVENTO);
 
     @Mock
     private TicketRepository ticketRepository;

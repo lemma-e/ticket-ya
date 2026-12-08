@@ -12,6 +12,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.security.authentication.TestingAuthenticationToken;
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
@@ -35,7 +36,8 @@ class CancelacionEventoServiceTest {
 
     @Test
     void noReintegrarSiEventoNoEstaCancelado(){
-        when(restTemplate.getForObject(contains("/evento/"),eq(Map.class)))
+        when(restTemplate.getForObject(argThat((URI uri) ->
+                uri != null && "/evento/interno/eventos/evento-1".equals(uri.getPath())), eq(Map.class)))
                 .thenReturn(Map.of("estado","PUBLICADO"));
         assertThrows(IllegalStateException.class, () -> service.procesar("evento-1","admin"));
         verifyNoInteractions(ticketRepository,ticketService);
@@ -56,7 +58,8 @@ class CancelacionEventoServiceTest {
 
     @Test
     void cadaCompradorRecibeSoloUnAvisoPorEvento(){
-        when(restTemplate.getForObject(contains("/evento/"),eq(Map.class)))
+        when(restTemplate.getForObject(argThat((URI uri) ->
+                uri != null && "/evento/interno/eventos/evento-1".equals(uri.getPath())), eq(Map.class)))
                 .thenReturn(Map.of("estado","CANCELADO"));
         // Las entradas ya estan devueltas, solo hay que conservar el aviso unico.
         List<TicketEntity> tickets=List.of(ticket(1L,"cliente-1","DEVUELTA"),ticket(2L,"cliente-1","DEVUELTA"));
@@ -69,7 +72,8 @@ class CancelacionEventoServiceTest {
 
     @Test
     void cancelacionProcesaCadaTicketVendido(){
-        when(restTemplate.getForObject(contains("/evento/"),eq(Map.class)))
+        when(restTemplate.getForObject(argThat((URI uri) ->
+                uri != null && "/evento/interno/eventos/evento-1".equals(uri.getPath())), eq(Map.class)))
                 .thenReturn(Map.of("estado","CANCELADO"));
         when(ticketRepository.findByIdEventoOrderByIdAsc("evento-1"))
                 .thenReturn(List.of(ticket(10L,"cliente-1","SIN_SOLICITUD")));

@@ -373,6 +373,49 @@ paths:
       x-roles:
       - CLIENTE
       - ADMINISTRADOR
+  /ticket/{id}/evento:
+    get:
+      tags:
+      - Ticket
+      summary: Consultar resumen del evento de una entrada propia
+      description: >
+        El ID de Evento se obtiene del ticket persistido. El CLIENTE titular puede
+        ver el resumen de su evento, incluso suspendido, cancelado o finalizado.
+        Se conservan las entradas historicas y devueltas para esta lectura.
+        No se permite a un CLIENTE leer un BORRADOR mediante un ticket.
+        ADMINISTRADOR puede consultar cualquier ticket. No se devuelven detalles
+        privados del evento ni se conceden permisos de ingreso o reintegro.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      security:
+      - bearerAuth: []
+      x-roles:
+      - CLIENTE
+      - ADMINISTRADOR
+      responses:
+        '200':
+          description: Resumen autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketEvento'
+        '400':
+          description: ID de ticket no numerico
+        '401':
+          description: JWT faltante o invalido
+        '403':
+          description: Rol no autorizado
+        '404':
+          description: Ticket inexistente o ajeno, evento inexistente o no visible
+        '502':
+          description: Respuesta invalida o error de Evento
+        '503':
+          description: Evento no disponible
   /ticket/{id}/solicitar-devolucion:
     post:
       tags:
@@ -908,6 +951,19 @@ components:
         cantidad: 2
         medioPago: TARJETA
         claveIdempotencia: compra-general-001
+    TicketEvento:
+      type: object
+      required: [id, nombre, fechaHora, estado]
+      properties:
+        id: { type: string }
+        nombre: { type: string }
+        fechaHora:
+          type: string
+          description: Fecha y hora local ISO del evento
+        estado:
+          type: string
+          enum: [BORRADOR, PUBLICADO, AGOTADO, SUSPENDIDO, CANCELADO, FINALIZADO]
+      additionalProperties: false
     Ticket:
       type: object
       properties:

@@ -67,7 +67,7 @@
               </div>
             </div>
 
-            @if (event) {
+            @if (event && (event.estado === 'PUBLICADO' || event.estado === 'AGOTADO')) {
               <a [routerLink]="['/eventos', event.id]" class="event-link"> Ver evento </a>
             }
           </div>

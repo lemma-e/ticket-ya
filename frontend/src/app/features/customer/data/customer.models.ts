@@ -19,6 +19,7 @@ export interface PreferenceResponse extends PreferenceRequest {
 
 export interface NotificationItem {
   id: number;
+  tipo: string;
   idEvento: string;
   idCliente: string;
   mensaje: string;

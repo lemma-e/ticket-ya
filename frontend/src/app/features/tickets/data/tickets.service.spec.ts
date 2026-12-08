@@ -18,6 +18,22 @@ describe('TicketsService', () => {
 
   afterEach(() => httpMock.verify());
 
+  it('should request event summary using a ticket ID', () => {
+    service.getEventSummary(10).subscribe((event) => {
+      expect(event.nombre).toBe('Festival');
+      expect(event.estado).toBe('CANCELADO');
+    });
+
+    const request = httpMock.expectOne('/ticket/10/evento');
+    expect(request.request.method).toBe('GET');
+    request.flush({
+      id: 'evento1',
+      nombre: 'Festival',
+      fechaHora: '2026-11-30T20:00:00',
+      estado: 'CANCELADO'
+    });
+  });
+
   it('should load client tickets', () => {
     service.getByClient('cliente1').subscribe((tickets) => {
       expect(tickets.length).toBe(1);

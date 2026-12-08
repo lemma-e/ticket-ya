@@ -1,3 +1,4 @@
+import java.net.URI;
 import java.math.BigDecimal;
 import com.microservicioticket.Repository.TicketRepository;
 import com.microservicioticket.entity.TicketEntity;
@@ -23,8 +24,8 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 public class TicketServiceTest {
 
-    private static final String URL_EVENTO =
-            "http://localhost:8082/evento/evento-prueba";
+    private static final URI URL_EVENTO =
+            URI.create("http://localhost:8082/evento/interno/eventos/evento-prueba");
     private static final String URL_LIBERAR =
             "http://localhost:8083/lugares/interno/asientos/1/liberar-venta?idTicket=10";
 

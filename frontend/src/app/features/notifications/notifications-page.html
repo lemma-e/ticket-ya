@@ -32,7 +32,13 @@
             <span>{{ notification.fechaCreacion | date: 'dd/MM/yyyy · HH:mm' }}</span>
           </div>
 
-          @if (notification.idEvento) {
+          @if (
+            notification.tipo === 'CANCELACION' ||
+            notification.tipo === 'COMPRA' ||
+            notification.tipo === 'CAMBIO'
+          ) {
+            <a routerLink="/mis-entradas">Mis entradas</a>
+          } @else if (notification.idEvento) {
             <a [routerLink]="['/eventos', notification.idEvento]">Ver evento</a>
           }
         </article>

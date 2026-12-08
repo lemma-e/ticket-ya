@@ -84,7 +84,7 @@ class CompraMonetariaTest {
         when(query.getSingleResult()).thenReturn(1);
         when(compraRepository.findByClaveIdempotencia(anyString())).thenReturn(Optional.empty());
 
-        http.expect(requestTo(endsWith("/evento/" + EVENTO)))
+        http.expect(requestTo(endsWith("/evento/interno/eventos/" + EVENTO)))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess("{\"estado\":\"PUBLICADO\",\"demanda\":\"NORMAL\"}",
                         MediaType.APPLICATION_JSON));
