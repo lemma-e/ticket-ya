@@ -7,6 +7,7 @@ import com.microservicioticket.service.TicketService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -15,6 +16,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.HttpStatusCodeException;
+import java.util.List;
 import java.util.NoSuchElementException;
 
 @RestController
@@ -147,18 +149,34 @@ public class TicketController {
      * Permitir aprobar o rechazar
      *
      * @param id ID del ticket
-     * @param idAdministrador ID del administrador
+     * @param parametros parametros de compatibilidad del cliente anterior
      * @param decision APROBAR o RECHAZAR
+     * @param autenticacion identidad verificada por Spring Security
      * @return ticket actualizado
      */
     @PatchMapping("/{id}/revisar-devolucion")
     @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ResponseEntity<?> revisarDevolucion(
             @PathVariable Long id,
-            @RequestParam String idAdministrador,
-            @RequestParam String decision) {
+            @RequestParam MultiValueMap<String, String> parametros,
+            @RequestParam String decision,
+            Authentication autenticacion) {
+        if (autenticacion == null || !autenticacion.isAuthenticated()
+                || autenticacion.getName() == null || autenticacion.getName().isBlank()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        String idAdministrador = autenticacion.getName();
+        // Compatibilidad: el parametro antiguo nunca determina la identidad.
+        // Leer todos los valores evita aceptar una identidad contradictoria duplicada.
+        List<String> identidades = parametros.get("idAdministrador");
+        if (identidades != null
+                && (identidades.size() != 1 || !idAdministrador.equals(identidades.get(0)))) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
         try {
-            // 1) Revisar la solicitud
+            // 1) Revisar la solicitud con la identidad autenticada
             TicketEntity ticket = ticketService.revisarDevolucion(id, idAdministrador, decision);
             // 2) Devolver el ticket actualizado
             return ResponseEntity.ok(ticket);

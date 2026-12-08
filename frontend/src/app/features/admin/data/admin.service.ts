@@ -47,9 +47,9 @@ export class AdminService {
       params: new HttpParams().set('idAdministrador', admin)
     });
   }
-  review(id: number, admin: string, decision: 'APROBAR' | 'RECHAZAR') {
+  review(id: number, decision: 'APROBAR' | 'RECHAZAR') {
     return this.http.patch<RefundTicket>(`/ticket/${id}/revisar-devolucion`, null, {
-      params: new HttpParams().set('idAdministrador', admin).set('decision', decision)
+      params: new HttpParams().set('decision', decision)
     });
   }
   refund(id: number) {

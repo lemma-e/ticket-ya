@@ -45,13 +45,12 @@ export class AdminPage {
     });
   }
   refundAction(t: RefundTicket, action: 'approve' | 'reject' | 'refund' | 'finish') {
-    const a = this.auth.idUsuario();
-    if (!a) return;
+    if (!this.auth.idUsuario()) return;
     const req =
       action === 'approve'
-        ? this.service.review(t.id, a, 'APROBAR')
+        ? this.service.review(t.id, 'APROBAR')
         : action === 'reject'
-          ? this.service.review(t.id, a, 'RECHAZAR')
+          ? this.service.review(t.id, 'RECHAZAR')
           : action === 'refund'
             ? this.service.refund(t.id)
             : this.service.finish(t.id);

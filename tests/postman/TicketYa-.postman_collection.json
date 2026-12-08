@@ -1280,7 +1280,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/ticket/{{idTicketDevolucion}}/revisar-devolucion?idAdministrador={{administrador}}&decision=APROBAR",
+            "url": "{{baseUrl}}/ticket/{{idTicketDevolucion}}/revisar-devolucion?decision=APROBAR",
             "description": "",
             "body": {
               "mode": "raw",
