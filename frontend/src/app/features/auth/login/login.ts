@@ -62,6 +62,14 @@ export class Login {
       return 'Usuario o contraseña incorrectos';
     }
 
+    if (error instanceof HttpErrorResponse && error.status === 429) {
+      return 'Demasiados intentos. Esperá un momento antes de volver a iniciar sesión';
+    }
+
+    if (error instanceof HttpErrorResponse && error.status === 503) {
+      return 'El inicio de sesión no está disponible temporalmente. Intenta más tarde';
+    }
+
     if (error instanceof HttpErrorResponse && error.status === 0) {
       return 'No se pudo conectar con TicketYa';
     }

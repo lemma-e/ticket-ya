@@ -3,6 +3,7 @@ import com.microserviciocliente.entity.ClienteEntity;
 import com.microserviciocliente.repository.ClienteRepository;
 import com.microserviciocliente.servise.JwtService;
 import com.microserviciocliente.servise.LoginService;
+import com.microserviciocliente.servise.RedisLoginAttemptLimiter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -20,7 +21,8 @@ public class LoginServiceTest {
     void setup() {
         repo = mock(ClienteRepository.class);
         service = new LoginService(repo, encoder,
-                new JwtService(JwtTestKeys.current().privateFile(), JwtTestKeys.current().publicFile()));
+                new JwtService(JwtTestKeys.current().privateFile(), JwtTestKeys.current().publicFile()),
+                mock(RedisLoginAttemptLimiter.class));
     }
 
     @Test

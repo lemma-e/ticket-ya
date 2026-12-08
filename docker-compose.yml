@@ -118,6 +118,11 @@ services:
       SPRING_DATASOURCE_PASSWORD: "${TICKETYA_DB_PASSWORD:?Required}"
       TICKETYA_FLYWAY_ADOPT_EXISTING: "${TICKETYA_FLYWAY_ADOPT_EXISTING:-false}"
       TICKETYA_MONGO_URI: mongodb://mongodb:27017/ticketya_preferencias
+      TICKETYA_REDIS_HOST: redis
+      TICKETYA_LOGIN_ACCOUNT_LIMIT: "${TICKETYA_LOGIN_ACCOUNT_LIMIT:-5}"
+      TICKETYA_LOGIN_ACCOUNT_WINDOW_SECONDS: "${TICKETYA_LOGIN_ACCOUNT_WINDOW_SECONDS:-60}"
+      TICKETYA_LOGIN_GLOBAL_LIMIT: "${TICKETYA_LOGIN_GLOBAL_LIMIT:-60}"
+      TICKETYA_LOGIN_GLOBAL_WINDOW_SECONDS: "${TICKETYA_LOGIN_GLOBAL_WINDOW_SECONDS:-10}"
       TICKETYA_SMTP_HOST: mailpit
       TICKETYA_SMTP_PORT: 1025
       TICKETYA_EVENTO_URL: http://evento:8082
@@ -141,6 +146,7 @@ services:
     depends_on:
       postgres-cliente: {condition: service_healthy}
       mongodb: {condition: service_healthy}
+      redis: {condition: service_healthy}
       mailpit: {condition: service_started}
     restart: unless-stopped
 

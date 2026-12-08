@@ -14,11 +14,15 @@ import com.microserviciocliente.dto.ClienteResponse;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.microserviciocliente.dto.LoginRequest;
 import com.microserviciocliente.servise.LoginService;
+import com.microserviciocliente.servise.LoginRateLimitedException;
+import com.microserviciocliente.servise.LoginProtectionUnavailableException;
 import com.microserviciocliente.servise.ClienteService;
 import com.microserviciocliente.servise.PreferenciasService;
 import com.microserviciocliente.servise.RecomendacionService;
@@ -184,9 +188,18 @@ public class ClienteController {
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest datos) {
         try {
-            return ResponseEntity.ok(loginService.ingresar(datos.idUsuario(), datos.password()));
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .body(loginService.ingresar(datos.idUsuario(), datos.password()));
+        } catch (LoginRateLimitedException e) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header(HttpHeaders.RETRY_AFTER, Long.toString(e.retryAfterSeconds()))
+                    .cacheControl(CacheControl.noStore()).body("Demasiados intentos. Intenta mas tarde");
+        } catch (LoginProtectionUnavailableException e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .cacheControl(CacheControl.noStore()).body("Inicio de sesion temporalmente no disponible");
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Usuario o contraseña incorrectos");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .cacheControl(CacheControl.noStore()).body("Usuario o contraseña incorrectos");
         }
     }
 }

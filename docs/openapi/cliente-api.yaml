@@ -195,6 +195,7 @@ paths:
       - Cliente
       summary: Iniciar sesion
       description: Genera un JWT para CLIENTE ORGANIZADOR ADMINISTRADOR o PERSONAL_ACCESO
+      security: []
       requestBody:
         required: true
         content:
@@ -211,7 +212,17 @@ paths:
         '400':
           description: Datos incompletos
         '401':
-          description: Credenciales invalidas
+          description: Credenciales invalidas (respuesta generica, sin revelar la existencia de la cuenta)
+        '429':
+          description: Limite temporal de intentos alcanzado
+          headers:
+            Retry-After:
+              description: Segundos hasta que vuelva a ser posible intentar el login
+              schema:
+                type: integer
+                minimum: 1
+        '503':
+          description: Proteccion de login temporalmente no disponible
   /clientes/{id}/email:
     patch:
       tags:
