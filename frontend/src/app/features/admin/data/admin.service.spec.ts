@@ -15,4 +15,24 @@ describe('AdminService', () => {
     r.flush([]);
     h.verify();
   });
+
+  for (const decision of ['APROBAR', 'RECHAZAR'] as const) {
+    it(`should send only the refund decision ${decision}`, () => {
+      TestBed.configureTestingModule({
+        providers: [AdminService, provideHttpClient(), provideHttpClientTesting()]
+      });
+      const service = TestBed.inject(AdminService);
+      const http = TestBed.inject(HttpTestingController);
+
+      service.review(100, decision).subscribe();
+
+      const request = http.expectOne(`/ticket/100/revisar-devolucion?decision=${decision}`);
+      expect(request.request.method).toBe('PATCH');
+      expect(request.request.body).toBeNull();
+      expect(request.request.params.keys()).toEqual(['decision']);
+      expect(request.request.params.has('idAdministrador')).toBe(false);
+      request.flush({ id: 100 });
+      http.verify();
+    });
+  }
 });

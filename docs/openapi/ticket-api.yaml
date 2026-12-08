@@ -463,6 +463,7 @@ paths:
       tags:
       - Ticket
       summary: Aprobar o rechazar una devolucion
+      description: La identidad del revisor se obtiene del JWT autenticado y no de la solicitud.
       parameters:
       - name: id
         in: path
@@ -473,7 +474,12 @@ paths:
         example: 100
       - name: idAdministrador
         in: query
-        required: true
+        required: false
+        deprecated: true
+        description: >
+          Solo para compatibilidad con clientes anteriores. Omitir en clientes nuevos.
+          Si se envia, debe aparecer una sola vez y coincidir exactamente con la identidad autenticada.
+          Nunca determina el administrador registrado.
         schema:
           type: string
         example: admin-01
@@ -491,6 +497,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Ticket'
+        '400':
+          description: Identificador de ticket invalido o falta la decision
         '409':
           description: Operacion rechazada por el estado o por conflicto
           content:
@@ -501,7 +509,7 @@ paths:
         '401':
           description: JWT faltante o invalido
         '403':
-          description: Usuario autenticado pero sin permisos para esta operacion
+          description: Rol insuficiente, identidad autenticada no valida o identidad declarada contradictoria o duplicada
       security:
       - bearerAuth: []
       x-roles:

@@ -8,6 +8,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.util.LinkedMultiValueMap;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -51,7 +56,10 @@ public class TicketControllerTest {
         ticket.setEstadoDevolucion("APROBADA_PENDIENTE_REINTEGRO");
         when(ticketService.revisarDevolucion(10L, "admin1", "APROBAR"))
                 .thenReturn(ticket);
-        ResponseEntity<?> respuesta = ticketController.revisarDevolucion(10L, "admin1", "APROBAR");
+        var autenticacion = UsernamePasswordAuthenticationToken.authenticated(
+                "admin1", null, List.of(new SimpleGrantedAuthority("ROLE_ADMINISTRADOR")));
+        ResponseEntity<?> respuesta = ticketController.revisarDevolucion(
+                10L, new LinkedMultiValueMap<>(), "APROBAR", autenticacion);
         assertEquals(HttpStatus.OK, respuesta.getStatusCode());
         assertSame(ticket, respuesta.getBody());
     }
