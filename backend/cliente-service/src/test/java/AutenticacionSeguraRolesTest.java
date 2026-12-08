@@ -3,6 +3,7 @@ import com.microserviciocliente.entity.ClienteEntity;
 import com.microserviciocliente.repository.ClienteRepository;
 import com.microserviciocliente.servise.JwtService;
 import com.microserviciocliente.servise.LoginService;
+import com.microserviciocliente.servise.RedisLoginAttemptLimiter;
 import com.microserviciocliente.config.SecurityConfig;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +28,8 @@ class AutenticacionSeguraRolesTest {
     void configurar() {
         clientes = mock(ClienteRepository.class);
         encoder = new BCryptPasswordEncoder();
-        login = new LoginService(clientes, encoder, new JwtService(KEYS.privateFile(), KEYS.publicFile()));
+        login = new LoginService(clientes, encoder, new JwtService(KEYS.privateFile(), KEYS.publicFile()),
+                mock(RedisLoginAttemptLimiter.class));
         ReflectionTestUtils.setField(login, "idAdmin", "admin-test");
         ReflectionTestUtils.setField(login, "claveAdmin", "clave-admin-correcta");
         ReflectionTestUtils.setField(login, "idOrganizador", "organizador-test");
