@@ -344,7 +344,7 @@ paths:
       x-roles:
       - CLIENTE
       - ADMINISTRADOR
-      description: CLIENTE solo puede reservar para su propio id
+      description: Solo ADMINISTRADOR o CLIENTE cuyo subject coincide con idCliente.
   /lugares/asiento/confirmar:
     post:
       tags:
@@ -416,7 +416,10 @@ paths:
       x-roles:
       - CLIENTE
       - ADMINISTRADOR
-      description: CLIENTE solo puede cancelar su propia reserva
+      description: >
+        Acceso externo limitado a ADMINISTRADOR o CLIENTE cuyo subject coincide con idCliente.
+        El servicio exige que idCliente coincida con el propietario persistido de la reserva en todos los casos.
+        Se conserva la cancelacion directa entre servicios con la credencial interna, sin JWT de usuario.
   /lugares/sectores/{idSector}/disponibilidad:
     get:
       tags:
@@ -478,7 +481,7 @@ paths:
       x-roles:
       - CLIENTE
       - ADMINISTRADOR
-      description: CLIENTE solo puede reservar para su propio id
+      description: Solo ADMINISTRADOR o CLIENTE cuyo subject coincide con idCliente.
   /lugares/sectores/generales/reservas/{idReserva}:
     delete:
       tags:
@@ -528,7 +531,10 @@ paths:
       x-roles:
       - CLIENTE
       - ADMINISTRADOR
-      description: CLIENTE solo puede cancelar su propia reserva
+      description: >
+        Acceso externo limitado a ADMINISTRADOR o CLIENTE cuyo subject coincide con idCliente.
+        El servicio exige que idCliente coincida con el propietario persistido de la reserva en todos los casos.
+        Se conserva la cancelacion directa entre servicios con la credencial interna, sin JWT de usuario.
   /lugares/interno/eventos/precios-minimos:
     post:
       tags:

@@ -256,6 +256,7 @@ paths:
       tags:
       - Ticket
       summary: Consultar compra y sus entradas
+      description: Solo ADMINISTRADOR o CLIENTE titular de la compra persistida.
       parameters:
       - name: idCompra
         in: path
@@ -292,7 +293,9 @@ paths:
       tags:
       - Ticket
       summary: Reintentar confirmacion de compra sin volver a cobrar
-      description: Se usa solo cuando la compra quedo pendiente
+      description: >
+        Se usa solo cuando la compra quedo pendiente.
+        Solo ADMINISTRADOR o CLIENTE titular de la compra persistida.
       parameters:
       - name: idCompra
         in: path
@@ -342,6 +345,7 @@ paths:
       tags:
       - Ticket
       summary: Consultar ticket por ID
+      description: Solo ADMINISTRADOR o CLIENTE titular del ticket persistido.
       parameters:
       - name: id
         in: path

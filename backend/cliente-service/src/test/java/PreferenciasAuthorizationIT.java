@@ -10,6 +10,8 @@ import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -217,6 +219,28 @@ class PreferenciasAuthorizationIT {
                 repositorio.findById("pref-1").orElseThrow());
 
         assertEquals(1, repositorio.count());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ORGANIZADOR", "PERSONAL_ACCESO"})
+    void otroRolConMismoSubjectNoPuedeCrearNiModificarPreferencias(String rol)
+            throws Exception {
+        PreferenciasEntity original = repositorio.insert(
+                preferencia("pref-1", "cliente-1", "evento-1"));
+
+        enviar(preferencia(null, "cliente-1", "evento-nuevo"),
+                "cliente-1", rol)
+                .andExpect(status().isForbidden());
+
+        assertEquals(1, repositorio.count());
+        assertEquals(original, repositorio.findById("pref-1").orElseThrow());
+
+        enviar(preferencia("pref-1", "cliente-1", "evento-alterado"),
+                "cliente-1", rol)
+                .andExpect(status().isForbidden());
+
+        assertEquals(1, repositorio.count());
+        assertEquals(original, repositorio.findById("pref-1").orElseThrow());
     }
 
     @Test

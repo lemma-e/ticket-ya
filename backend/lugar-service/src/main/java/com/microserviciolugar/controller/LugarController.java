@@ -119,7 +119,7 @@ public class LugarController {
      * Body esperado: {"idAsiento": 1, "idCliente": "ID_DE_MONGO"}
      */
     @PostMapping("/reservar")
-    @PreAuthorize("#request.idCliente == authentication.name or hasRole('ADMINISTRADOR')")
+    @PreAuthorize("hasRole('ADMINISTRADOR') or (hasRole('CLIENTE') and #request.idCliente == authentication.name)")
     public ResponseEntity<?> reservarAsiento(
             @Valid @RequestBody ReservaAsientoRequest request) {
 
@@ -183,7 +183,7 @@ public class LugarController {
      * @return resultado de la cancelacion
      */
     @DeleteMapping("/reservas/{idAsiento}")
-    @PreAuthorize("#idCliente == authentication.name or hasRole('ADMINISTRADOR') or @internoAuth.esInterna()")
+    @PreAuthorize("hasRole('ADMINISTRADOR') or (hasRole('CLIENTE') and #idCliente == authentication.name) or @internoAuth.esInterna()")
     public ResponseEntity<?> cancelarReserva(@PathVariable Long idAsiento, @RequestParam String idCliente) {
         try {
             // 1) Cancelar la reserva del cliente

@@ -23,7 +23,7 @@ public class CompraController {
      * Consultar una compra y sus tickets
      */
     @GetMapping("/compras/{idCompra}")
-    @PreAuthorize("hasRole('ADMINISTRADOR') or @permisosTicket.esDuenioCompra(#idCompra, authentication.name)")
+    @PreAuthorize("hasRole('ADMINISTRADOR') or (hasRole('CLIENTE') and @permisosTicket.esDuenioCompra(#idCompra, authentication.name))")
     public ResponseEntity<?> obtenerCompra(@PathVariable Long idCompra) {
         try {
             return ResponseEntity.ok(compraService.obtenerCompra(idCompra));
@@ -36,7 +36,7 @@ public class CompraController {
      * Reintentar una compra incierta sin volver a cobrar.
      */
     @PostMapping("/compras/{idCompra}/reintentar")
-    @PreAuthorize("hasRole('ADMINISTRADOR') or @permisosTicket.esDuenioCompra(#idCompra, authentication.name)")
+    @PreAuthorize("hasRole('ADMINISTRADOR') or (hasRole('CLIENTE') and @permisosTicket.esDuenioCompra(#idCompra, authentication.name))")
     public ResponseEntity<?> reintentarConfirmacion(@PathVariable Long idCompra) {
         try {
             CompraResponse respuesta = compraService.reintentarConfirmacion(idCompra);
