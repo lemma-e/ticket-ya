@@ -1,3 +1,4 @@
+import com.ticketya.security.JwtTestKeys;
 import com.microServicioEvento.EventoServiceApplication;
 import com.microServicioEvento.repository.EventoRepository;
 import com.microServicioEvento.service.NotificacionEventoService;
@@ -36,11 +37,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.devtools.restart.enabled=false",
         "spring.cache.type=simple",
         "ticketya.demo.seed=false",
-        "ticketya.jwt.secret=ticketya-jwt-test-secret-clave-de-mas-de-32-bytes",
+
         "ticketya.internal.key=test-only-internal-key"
 })
 @AutoConfigureMockMvc
 class PaginacionEventosIT {
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void jwtKeyFiles(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        JwtTestKeys.publicProperty(registry);
+    }
+
     @Autowired private MockMvc mvc;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private CacheManager cacheManager;

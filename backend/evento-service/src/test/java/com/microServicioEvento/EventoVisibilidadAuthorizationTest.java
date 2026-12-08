@@ -1,5 +1,6 @@
 package com.microServicioEvento;
 
+import com.ticketya.security.JwtTestKeys;
 import com.microServicioEvento.config.SecurityConfig;
 import com.microServicioEvento.controller.EventoController;
 import com.microServicioEvento.entity.EventoEntity;
@@ -12,11 +13,7 @@ import com.microServicioEvento.repository.ParticipanteRepository;
 import com.microServicioEvento.service.EventoBusquedaService;
 import com.microServicioEvento.service.EventoCacheVersion;
 import com.microServicioEvento.service.EventoService;
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -35,7 +32,6 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.client.RestTemplate;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Date;
@@ -51,13 +47,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(EventoController.class)
 @Import({SecurityConfig.class, EventoService.class})
 @TestPropertySource(properties = {
-        "ticketya.jwt.secret=" + EventoVisibilidadAuthorizationTest.SECRET,
         "ticketya.internal.key=" + EventoVisibilidadAuthorizationTest.INTERNA
 })
 class EventoVisibilidadAuthorizationTest {
 
+    @org.springframework.test.context.DynamicPropertySource
+    static void jwtKeyFiles(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        JwtTestKeys.publicProperty(registry);
+    }
+
     // Fixtures sinteticas; no se usan secretos ni servicios del entorno real.
-    static final String SECRET = "ticketya-fixture-s03-02-jwt-hs256-no-produccion";
+    static final JwtTestKeys.KeyMaterial KEYS = JwtTestKeys.current();
     static final String INTERNA = "fixture-interna-s03-02";
     private static final String EVENTO = "evento-sintetico";
     private static final String DUENO = "organizador-1";
@@ -125,7 +125,7 @@ class EventoVisibilidadAuthorizationTest {
         MockHttpServletRequestBuilder request = get(ruta.path, EVENTO);
         if (actor != Actor.ANONIMO) {
             request.header("Authorization", "Bearer " + token(actor.usuario, actor.rol,
-                    SECRET, Instant.now().plusSeconds(600)));
+                    KEYS, Instant.now().plusSeconds(600)));
         }
         if (actor == Actor.AJENO) {
             // Ni parametros ni cabeceras del cliente pueden cambiar la identidad.
@@ -204,7 +204,7 @@ class EventoVisibilidadAuthorizationTest {
     void jwtInvalidoNoPermiteSuplantarAlPropietario(Ruta ruta, boolean vencido)
             throws Exception {
         simularEvento("BORRADOR");
-        String jwt = token(DUENO, "ORGANIZADOR", vencido ? SECRET : SECRET + "-otra",
+        String jwt = token(DUENO, "ORGANIZADOR", vencido ? KEYS : JwtTestKeys.other(),
                 vencido ? Instant.now().minusSeconds(600) : Instant.now().plusSeconds(600));
         mvc.perform(get(ruta.path, EVENTO).header("Authorization", "Bearer " + jwt))
                 .andExpect(status().isUnauthorized());
@@ -252,7 +252,7 @@ class EventoVisibilidadAuthorizationTest {
     void jwtNoReemplazaClaveInterna(String rol) throws Exception {
         mvc.perform(get("/evento/interno/eventos/{id}", EVENTO)
                         .header("Authorization", "Bearer " + token(DUENO, rol,
-                                SECRET, Instant.now().plusSeconds(600))))
+                                KEYS, Instant.now().plusSeconds(600))))
                 .andExpect(status().isForbidden());
 
         sinLecturas();
@@ -306,17 +306,15 @@ class EventoVisibilidadAuthorizationTest {
         verifyNoInteractions(cambios, restTemplate, busqueda, version);
     }
 
-    private String token(String usuario, String rol, String clave, Instant expira)
+    private String token(String usuario, String rol, JwtTestKeys.KeyMaterial clave, Instant expira)
             throws Exception {
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                .issuer("ticketya")
+                .issuer("ticketya").audience("ticketya-api")
                 .subject(usuario)
-                .claim("roles", List.of(rol))
+                .claim("roles", rol)
                 .issueTime(Date.from(Instant.now().minusSeconds(1200)))
                 .expirationTime(Date.from(expira))
                 .build();
-        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
-        jwt.sign(new MACSigner(clave.getBytes(StandardCharsets.UTF_8)));
-        return jwt.serialize();
+        return clave.sign(claims);
     }
 }

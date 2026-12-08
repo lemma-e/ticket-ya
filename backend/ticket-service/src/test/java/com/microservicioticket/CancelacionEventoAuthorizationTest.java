@@ -1,5 +1,6 @@
 package com.microservicioticket;
 
+import com.ticketya.security.JwtTestKeys;
 import com.microservicioticket.Repository.CompraRepository;
 import com.microservicioticket.Repository.TicketRepository;
 import com.microservicioticket.config.SecurityConfig;
@@ -11,11 +12,7 @@ import com.microservicioticket.service.CancelacionEventoService;
 import com.microservicioticket.service.CompraService;
 import com.microservicioticket.service.EntregaAvisoService;
 import com.microservicioticket.service.TicketService;
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -50,13 +47,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(CancelacionEventoController.class)
 @Import({SecurityConfig.class, CancelacionEventoService.class})
 @TestPropertySource(properties = {
-        "ticketya.jwt.secret=" + CancelacionEventoAuthorizationTest.SECRET,
         "ticketya.internal.key=fixture-interna-s03-01"
 })
 class CancelacionEventoAuthorizationTest {
 
+    @org.springframework.test.context.DynamicPropertySource
+    static void jwtKeyFiles(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        JwtTestKeys.publicProperty(registry);
+    }
+
     // Claves exclusivamente sinteticas; nunca leer credenciales del entorno.
-    static final String SECRET = "ticketya-fixture-s03-01-jwt-hs256-no-produccion";
+    static final JwtTestKeys.KeyMaterial KEYS = JwtTestKeys.current();
     private static final String RUTA = "/ticket/eventos/{idEvento}/estado-cancelacion";
     private static final String EVENTO = "evento-sintetico-1";
     private static final String DUENO = "organizador-1";
@@ -200,7 +201,7 @@ class CancelacionEventoAuthorizationTest {
 
     @Test
     void rechazaFirmaIncorrecta() throws Exception {
-        String invalido = token(DUENO, "ORGANIZADOR", SECRET + "-otra",
+        String invalido = token(DUENO, "ORGANIZADOR", JwtTestKeys.other(),
                 Instant.now().plusSeconds(600));
         mvc.perform(get(RUTA, EVENTO).header("Authorization", "Bearer " + invalido))
                 .andExpect(status().isUnauthorized());
@@ -210,7 +211,7 @@ class CancelacionEventoAuthorizationTest {
 
     @Test
     void rechazaTokenVencido() throws Exception {
-        String vencido = token(DUENO, "ORGANIZADOR", SECRET,
+        String vencido = token(DUENO, "ORGANIZADOR", KEYS,
                 Instant.now().minusSeconds(600));
         mvc.perform(get(RUTA, EVENTO).header("Authorization", "Bearer " + vencido))
                 .andExpect(status().isUnauthorized());
@@ -232,20 +233,18 @@ class CancelacionEventoAuthorizationTest {
     }
 
     private String token(String usuario, String rol) throws Exception {
-        return token(usuario, rol, SECRET, Instant.now().plusSeconds(600));
+        return token(usuario, rol, KEYS, Instant.now().plusSeconds(600));
     }
 
-    private String token(String usuario, String rol, String clave, Instant expira) throws Exception {
+    private String token(String usuario, String rol, JwtTestKeys.KeyMaterial clave, Instant expira) throws Exception {
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                .issuer("ticketya")
+                .issuer("ticketya").audience("ticketya-api")
                 .subject(usuario)
-                .claim("roles", List.of(rol))
+                .claim("roles", rol)
                 .issueTime(Date.from(Instant.now().minusSeconds(1200)))
                 .expirationTime(Date.from(expira))
                 .build();
-        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
-        jwt.sign(new MACSigner(clave.getBytes(StandardCharsets.UTF_8)));
-        return jwt.serialize();
+        return clave.sign(claims);
     }
 
     private void simularEvento(Map<String, Object> evento) {

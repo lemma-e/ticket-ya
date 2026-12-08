@@ -32,3 +32,10 @@ Thumbs.db
 
 # Local Java modernization tooling
 /.github/modernize/
+
+# Never commit JWT key material.
+*.pem
+*.key
+*.p12
+*.jks
+.jwt-keys/

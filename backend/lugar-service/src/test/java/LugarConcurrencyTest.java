@@ -1,3 +1,4 @@
+import com.ticketya.security.JwtTestKeys;
 import com.microserviciolugar.LugarServiceApplication;
 import com.microserviciolugar.entity.AsientoEntity;
 import com.microserviciolugar.entity.SectorEntity;
@@ -26,6 +27,11 @@ import static org.junit.jupiter.api.Assertions.*;
                             })
 public class
 LugarConcurrencyTest {
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void jwtKeyFiles(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        JwtTestKeys.publicProperty(registry);
+    }
 
     @org.junit.jupiter.api.BeforeAll
     static void setupTimeZone() {

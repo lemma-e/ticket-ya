@@ -1,3 +1,4 @@
+import com.ticketya.security.JwtTestKeys;
 import com.microServicioEvento.EventoServiceApplication;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
@@ -71,7 +72,7 @@ class EsquemaLegadoIT {
                         "--spring.data.redis.host=127.0.0.1",
                         "--spring.data.redis.port=6399",
                         "--spring.mongodb.uri=mongodb://127.0.0.1:27099/ticketya_schema_test?serverSelectionTimeoutMS=1000",
-                        "--ticketya.jwt.secret=ticketya-jwt-test-secret-clave-de-mas-de-32-bytes",
+                        "--ticketya.jwt.public-key-file=" + JwtTestKeys.current().publicFile(),
                         "--ticketya.internal.key=test-only-internal-key");
     }
 

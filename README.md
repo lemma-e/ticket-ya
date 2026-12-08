@@ -27,7 +27,13 @@ Proyecto desarrollado originalmente en la materia Arquitecturas Web de TUDAI, Fa
 
 1. Copiar el archivo `.env.example` a `.env`.
 2. Completar las variables de entorno requeridas con credenciales propias.
-3. Configurar `TICKETYA_DEMO_SEED=true` si se desean cargar los datos de demostración.
+3. Generar el par de claves RSA fuera del repositorio (una sola vez por entorno):
+   ```powershell
+   java scripts/security/GenerateJwtKeys.java ../ticketya-keys
+   ```
+   Configurar `TICKETYA_JWT_KEY_DIR` si se utiliza otra ubicación. Consultar
+   [gestión y rotación JWT](docs/jwt-security.md) antes de actualizar una instalación existente.
+4. Configurar `TICKETYA_DEMO_SEED=true` si se desean cargar los datos de demostración.
 
 Desde la raíz del repositorio:
 
@@ -65,7 +71,7 @@ docker exec ticketya-mongodb-test mongosh --quiet --eval "db.adminCommand({ping:
 Ejecutar las pruebas:
 
 ```powershell
-mvn -f backend/cliente-service/pom.xml "-Dtest=PreferenciasOwnershipIT,PreferenciasAuthorizationIT,RecomendacionMongoIT" test
+mvn -f backend/pom.xml -pl cliente-service -am "-Dtest=PreferenciasOwnershipIT,PreferenciasAuthorizationIT,RecomendacionMongoIT" "-Dsurefire.failIfNoSpecifiedTests=false" test
 ```
 
 Detener el contenedor de pruebas:

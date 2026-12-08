@@ -1,5 +1,9 @@
 FROM maven:3.9.9-eclipse-temurin-17 AS build
 WORKDIR /app
+COPY security-common/pom.xml ./security-common/pom.xml
+COPY security-common/src ./security-common/src
+RUN mvn -q -f security-common/pom.xml -DskipTests install
+
 COPY http-common/pom.xml ./http-common/pom.xml
 COPY http-common/src ./http-common/src
 RUN mvn -q -f http-common/pom.xml -DskipTests install

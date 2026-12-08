@@ -47,7 +47,7 @@ logging:
   level:
     org.springframework.cloud.gateway: INFO
 
-# Misma firma HS256 que los cuatro microservicios (solo para desarrollo local)
+# Valida JWT RS256 con la clave publica local.
 ticketya:
   jwt:
-    secret: ${TICKETYA_JWT_SECRET}
+    public-key-file: ${TICKETYA_JWT_PUBLIC_KEY_FILE:}
