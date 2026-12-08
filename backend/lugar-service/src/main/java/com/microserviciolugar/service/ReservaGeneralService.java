@@ -3,11 +3,13 @@ package com.microserviciolugar.service;
 import com.microserviciolugar.entity.ReservaGeneralEntity;
 import com.microserviciolugar.entity.SectorEntity;
 import com.microserviciolugar.entity.VentaGeneralEntity;
+import com.microserviciolugar.exception.ReservaCuotaNoDisponibleException;
 import com.microserviciolugar.repository.ReservaGeneralRepository;
 import com.microserviciolugar.repository.SectorRepository;
 import com.microserviciolugar.repository.VentaGeneralRepository;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +25,7 @@ public class ReservaGeneralService {
     @Autowired private ReservaGeneralRepository reservaRepository;
     @Autowired private VentaGeneralRepository ventaRepository;
     @Autowired private EntityManager entityManager;
+    @Autowired private ReservaCuotaService reservaCuotaService;
 
     /**
      * Reservar cupos de Campo General durante diez minutos
@@ -33,7 +36,20 @@ public class ReservaGeneralService {
         if (idCliente == null || idCliente.isBlank() || cantidad == null || cantidad <= 0) {
             throw new IllegalArgumentException("Datos de la reserva no validos");
         }
+        if (idSector == null) throw new IllegalArgumentException("Sector no valido");
+        String idEvento;
+        try {
+            idEvento = sectorRepository.findEventoParaReserva(idSector)
+                    .orElseThrow(() -> new IllegalArgumentException("Sector no encontrado"));
+        } catch (DataAccessException e) {
+            throw new ReservaCuotaNoDisponibleException(e);
+        }
+        reservaCuotaService.validarNuevaReserva(idCliente, idEvento, cantidad);
+
         SectorEntity sector = bloquearSector(idSector);
+        if (!idEvento.equals(sector.getIdEvento())) {
+            throw new IllegalStateException("El sector no corresponde a un evento reservable");
+        }
         liberarVencidasDelSector(sector);
         int disponibles = cuposDisponibles(sector);
         if (cantidad > disponibles) {

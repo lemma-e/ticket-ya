@@ -4,6 +4,7 @@ import com.microserviciolugar.config.SecurityConfig;
 import com.microserviciolugar.controller.LugarController;
 import com.microserviciolugar.controller.ReservaGeneralController;
 import com.microserviciolugar.entity.AsientoEntity;
+import com.microserviciolugar.exception.ReservaCuotaNoDisponibleException;
 import com.microserviciolugar.entity.ReservaGeneralEntity;
 import com.microserviciolugar.security.InternoAuth;
 import com.microserviciolugar.service.LugarService;
@@ -15,6 +16,7 @@ import com.ticketya.security.JwtTestKeys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
@@ -33,6 +35,7 @@ import java.util.stream.Stream;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 // Real Spring MVC and JWT authorization, with business service doubles.
 @WebMvcTest({LugarController.class, ReservaGeneralController.class})
@@ -181,5 +184,22 @@ class ReservaRolAuthorizationRedTest {
         } else {
             verifyNoInteractions(lugares, generales);
         }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Operacion.class, names = {"RESERVAR_ASIENTO", "RESERVAR_GENERAL"})
+    void falloDeCuotaDevuelve503SinDetalles(Operacion operacion) throws Exception {
+        var error = new ReservaCuotaNoDisponibleException(
+                new IllegalStateException("Detalle interno sintetico SQL"));
+        if (operacion == Operacion.RESERVAR_ASIENTO) {
+            when(lugares.reservarAsiento(11L, TITULAR)).thenThrow(error);
+        } else {
+            when(generales.reservar(21L, TITULAR, 2)).thenThrow(error);
+        }
+        MockHttpServletRequestBuilder request = operacion.solicitud();
+        autenticar(request, Actor.CLIENTE_TITULAR);
+        mvc.perform(request)
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().string("No se pudo verificar el limite de reservas"));
     }
 }

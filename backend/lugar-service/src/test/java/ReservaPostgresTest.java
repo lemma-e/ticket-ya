@@ -1,6 +1,7 @@
 import com.microserviciolugar.entity.AsientoEntity;
 import com.microserviciolugar.entity.SectorEntity;
 import com.microserviciolugar.repository.AsientoRepository;
+import com.microserviciolugar.service.ReservaCuotaService;
 import com.microserviciolugar.service.LugarService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,7 @@ class ReservaPostgresTest {
     @Mock private AsientoRepository asientoRepository;
     @Mock private StringRedisTemplate redisTemplate;
     @Mock private ValueOperations<String, String> operaciones;
+    @Mock private ReservaCuotaService reservaCuotaService;
     @InjectMocks private LugarService service;
 
     private AsientoEntity asiento;
@@ -80,6 +82,7 @@ class ReservaPostgresTest {
         asiento.setReservaHasta(null);
         lenient().doThrow(new RedisConnectionFailureException("Redis no disponible"))
                 .when(operaciones).set(CLAVE, CLIENTE, 10, TimeUnit.MINUTES);
+        when(asientoRepository.findEventoParaReserva(ID)).thenReturn(Optional.of(EVENTO));
         Instant inicio = Instant.now();
         assertDoesNotThrow(() -> service.reservarAsiento(ID, CLIENTE));
         assertAll(

@@ -72,6 +72,7 @@ LugarConcurrencyTest {
     public void testNoDobleVenta() throws InterruptedException {
         SectorEntity sector = new SectorEntity();
         sector.setNombre("VIP");
+        sector.setIdEvento("evento-prueba-" + java.util.UUID.randomUUID());
         sector = sectorRepository.save(sector);
 
         AsientoEntity asiento = new AsientoEntity();
@@ -119,6 +120,7 @@ LugarConcurrencyTest {
     public void testDosConfirmacionesNoVendenDosVecesElMismoAsiento() throws InterruptedException {
         SectorEntity sector = new SectorEntity();
         sector.setNombre("Platea test confirmacion");
+        sector.setIdEvento("evento-prueba-" + java.util.UUID.randomUUID());
         sector.setTipo("NUMERADO");
         sector = sectorRepository.save(sector);
 
@@ -161,6 +163,7 @@ LugarConcurrencyTest {
                 contextoGeneral();
         SectorEntity sector = new SectorEntity();
         sector.setNombre("Campo general prueba concurrencia");
+        sector.setIdEvento("evento-prueba-" + java.util.UUID.randomUUID());
         sector.setTipo("NO_NUMERADO");
         sector.setCupos(1);
         sector.setCuposReservados(0);
@@ -198,6 +201,7 @@ LugarConcurrencyTest {
     public void testDosConfirmacionesGeneralesNoDuplicanElUltimoCupo() throws InterruptedException {
         SectorEntity sector = new SectorEntity();
         sector.setNombre("General - confirmaciones concurrentes");
+        sector.setIdEvento("evento-prueba-" + java.util.UUID.randomUUID());
         sector.setTipo("NO_NUMERADO");
         sector.setCupos(1);
         sector.setCuposReservados(0);
@@ -239,6 +243,7 @@ LugarConcurrencyTest {
     public void testReintentoConfirmacionGeneralEsIdempotente() {
         SectorEntity sector = new SectorEntity();
         sector.setNombre("General - confirmacion repetida");
+        sector.setIdEvento("evento-prueba-" + java.util.UUID.randomUUID());
         sector.setTipo("NO_NUMERADO");
         sector.setCupos(1);
         sector.setCuposReservados(0);

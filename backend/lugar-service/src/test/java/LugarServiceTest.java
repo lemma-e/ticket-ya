@@ -2,6 +2,7 @@ import com.microserviciolugar.entity.AsientoEntity;
 import com.microserviciolugar.entity.SectorEntity;
 import com.microserviciolugar.repository.AsientoRepository;
 import com.microserviciolugar.repository.SectorRepository;
+import com.microserviciolugar.service.ReservaCuotaService;
 import com.microserviciolugar.service.LugarService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,12 +23,17 @@ public class LugarServiceTest {
     @Mock private AsientoRepository asientoRepository;
     @Mock private SectorRepository sectorRepository;
     @Mock private StringRedisTemplate redisTemplate;
+    @Mock private ReservaCuotaService reservaCuotaService;
     @InjectMocks private LugarService lugarService;
 
     @Test
     void testReservarAsientoExitoso() {
         AsientoEntity asiento = new AsientoEntity();
         asiento.setEstado("DISPONIBLE");
+        SectorEntity sector = new SectorEntity();
+        sector.setIdEvento("evento-1");
+        asiento.setSector(sector);
+        when(asientoRepository.findEventoParaReserva(1L)).thenReturn(Optional.of("evento-1"));
         when(asientoRepository.findByIdWithLugar(1L)).thenReturn(Optional.of(asiento));
 
         AsientoEntity resultado = lugarService.reservarAsiento(1L, "cliente1");
