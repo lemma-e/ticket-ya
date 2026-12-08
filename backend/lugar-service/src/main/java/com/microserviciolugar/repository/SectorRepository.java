@@ -16,6 +16,9 @@ public interface SectorRepository extends JpaRepository<SectorEntity, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM SectorEntity s WHERE s.id = :id")
     Optional<SectorEntity> findByIdParaActualizar(@Param("id") Long id);
+    @Query("SELECT COALESCE(s.idEvento, '') FROM SectorEntity s WHERE s.id = :id")
+    Optional<String> findEventoParaReserva(@Param("id") Long id);
+
     List<SectorEntity> findByIdEvento(String idEvento);
 
     // Precio mas bajo de los sectores de cada evento; una sola consulta para el catalogo.

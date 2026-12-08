@@ -9,6 +9,7 @@ import com.microserviciolugar.dto.ReservaAsientoRequest;
 import com.microserviciolugar.dto.CrearLugarRequest;
 import com.microserviciolugar.dto.CrearSectorRequest;
 import com.microserviciolugar.exception.ReservaAsientoException;
+import com.microserviciolugar.exception.ReservaCuotaNoDisponibleException;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -130,6 +131,8 @@ public class LugarController {
 
             return ResponseEntity.ok(asientoReservado);
 
+        } catch (ReservaCuotaNoDisponibleException e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(e.getMessage());
         } catch (ReservaAsientoException e) {
 
             HttpStatus estado = switch (e.getMotivo()) {

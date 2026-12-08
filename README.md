@@ -49,6 +49,8 @@ docker compose --profile apps up -d --build
 
 [Proteccion del login y limites de intentos](docs/login-protection.md)
 
+[Cuota de reservas activas contra abuso de inventario](docs/reservation-abuse-protection.md)
+
 ## Autores
 
 - **Ignacio Lemma:** desarrollador y responsable de la evolución de Ticket-Ya 2.0

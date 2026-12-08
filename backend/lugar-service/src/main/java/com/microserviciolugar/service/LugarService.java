@@ -6,10 +6,12 @@ import com.microserviciolugar.dto.CrearSectorRequest;
 import com.microserviciolugar.entity.AsientoEntity;
 import com.microserviciolugar.entity.LugarEntity;
 import com.microserviciolugar.entity.SectorEntity;
+import com.microserviciolugar.exception.ReservaCuotaNoDisponibleException;
 import com.microserviciolugar.repository.AsientoRepository;
 import com.microserviciolugar.repository.LugarRepository;
 import com.microserviciolugar.repository.SectorRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -38,6 +40,9 @@ public class LugarService {
     @Autowired
     private LiberacionAsientoRepository liberacionAsientoRepository;
 
+    @Autowired
+    private ReservaCuotaService reservaCuotaService;
+
     /**
      * Reservar un asiento por 10 minutos
      * Verificar si esta disponible o si vencio una reserva anterior
@@ -55,11 +60,25 @@ public class LugarService {
                     SOLICITUD_INVALIDA, "Cliente no valido");
         }
 
-        // 2) Buscar el asiento y bloquearlo
+        // 2) Resolver el evento persistido y bloquear la cuota antes del inventario.
+        String idEvento;
+        try {
+            idEvento = asientoRepository.findEventoParaReserva(idAsiento)
+                    .orElseThrow(() -> new ReservaAsientoException(
+                            NO_ENCONTRADO, "Asiento no encontrado"));
+        } catch (DataAccessException e) {
+            throw new ReservaCuotaNoDisponibleException(e);
+        }
+        reservaCuotaService.validarNuevaReserva(idCliente, idEvento, 1);
+
         AsientoEntity asiento = asientoRepository
                 .findByIdWithLugar(idAsiento)
                 .orElseThrow(() -> new ReservaAsientoException(
                         NO_ENCONTRADO, "Asiento no encontrado"));
+
+        if (asiento.getSector() == null || !idEvento.equals(asiento.getSector().getIdEvento())) {
+            throw new ReservaAsientoException(CONFLICTO, "El asiento no corresponde a un evento reservable");
+        }
 
         Instant ahora = Instant.now();
 

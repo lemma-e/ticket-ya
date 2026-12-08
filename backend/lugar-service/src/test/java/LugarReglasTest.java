@@ -3,6 +3,7 @@ import com.microserviciolugar.entity.AsientoEntity;
 import com.microserviciolugar.entity.SectorEntity;
 import com.microserviciolugar.repository.AsientoRepository;
 import com.microserviciolugar.repository.SectorRepository;
+import com.microserviciolugar.service.ReservaCuotaService;
 import com.microserviciolugar.service.LugarService;
 import com.microserviciolugar.exception.ReservaAsientoException;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,24 +25,33 @@ class LugarReglasTest {
     @Mock private AsientoRepository asientoRepository;
     @Mock private SectorRepository sectorRepository;
     @Mock private StringRedisTemplate redisTemplate;
+    @Mock private ReservaCuotaService reservaCuotaService;
     @InjectMocks private LugarService lugarService;
 
     private AsientoEntity asiento(String estado) {
         AsientoEntity a = new AsientoEntity();
         a.setId(11L);
         a.setEstado(estado);
+        SectorEntity sector = new SectorEntity();
+        sector.setIdEvento("evento-1");
+        a.setSector(sector);
         return a;
     }
 
     @Test
     void reservarAsientoPersisteDiezMinutosEnPostgres() {
         AsientoEntity a = asiento("DISPONIBLE");
+        when(asientoRepository.findEventoParaReserva(11L)).thenReturn(Optional.of("evento-1"));
         when(asientoRepository.findByIdWithLugar(11L)).thenReturn(Optional.of(a));
         Instant antes = Instant.now();
         lugarService.reservarAsiento(11L,"cliente-1");
         assertEquals("RESERVADO",a.getEstado());
         assertFalse(a.getReservaHasta().isBefore(antes.plusSeconds(600)));
-        verify(asientoRepository).save(a);
+        var orden = inOrder(asientoRepository, reservaCuotaService);
+        orden.verify(asientoRepository).findEventoParaReserva(11L);
+        orden.verify(reservaCuotaService).validarNuevaReserva("cliente-1", "evento-1", 1);
+        orden.verify(asientoRepository).findByIdWithLugar(11L);
+        orden.verify(asientoRepository).save(a);
         verifyNoInteractions(redisTemplate);
     }
 
@@ -61,6 +71,7 @@ class LugarReglasTest {
             a.setReservaHasta(Instant.now().plusSeconds(600));
         }
 
+        when(asientoRepository.findEventoParaReserva(11L)).thenReturn(Optional.of("evento-1"));
         when(asientoRepository.findByIdWithLugar(11L))
                 .thenReturn(Optional.of(a));
 
@@ -156,7 +167,7 @@ class LugarReglasTest {
 
     @Test
     void rechazaAsientoInexistente() {
-        when(asientoRepository.findByIdWithLugar(11L))
+        when(asientoRepository.findEventoParaReserva(11L))
                 .thenReturn(Optional.empty());
 
         ReservaAsientoException error = assertThrows(

@@ -318,12 +318,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/Asiento'
         '409':
-          description: Operacion rechazada por el estado o por conflicto
+          description: Conflicto de inventario, evento sin asignar o limite de reservas activas por cliente y evento alcanzado
           content:
             text/plain:
               schema:
                 type: string
               example: Operacion no permitida
+        '503':
+          description: No se pudo verificar la cuota de reservas; operacion rechazada
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: No se pudo verificar el limite de reservas
         '401':
           description: JWT faltante o invalido
         '403':
@@ -344,7 +351,11 @@ paths:
       x-roles:
       - CLIENTE
       - ADMINISTRADOR
-      description: Solo ADMINISTRADOR o CLIENTE cuyo subject coincide con idCliente.
+      description: >-
+        Solo ADMINISTRADOR o CLIENTE cuyo subject coincide con idCliente.
+        Limite configurable de entradas activas por cliente y evento (4 por defecto),
+        sumando asientos numerados y cupos generales. Las reservas vencidas, canceladas
+        y confirmadas no consumen esta cuota. Los sectores sin evento no admiten nuevas reservas.
   /lugares/asiento/confirmar:
     post:
       tags:
@@ -466,12 +477,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/ReservaGeneralResponse'
         '409':
-          description: Operacion rechazada por el estado o por conflicto
+          description: Conflicto de inventario, evento sin asignar o limite de reservas activas por cliente y evento alcanzado
           content:
             text/plain:
               schema:
                 type: string
               example: Operacion no permitida
+        '503':
+          description: No se pudo verificar la cuota de reservas; operacion rechazada
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: No se pudo verificar el limite de reservas
         '401':
           description: JWT faltante o invalido
         '403':
@@ -481,7 +499,11 @@ paths:
       x-roles:
       - CLIENTE
       - ADMINISTRADOR
-      description: Solo ADMINISTRADOR o CLIENTE cuyo subject coincide con idCliente.
+      description: >-
+        Solo ADMINISTRADOR o CLIENTE cuyo subject coincide con idCliente.
+        Limite configurable de entradas activas por cliente y evento (4 por defecto),
+        sumando asientos numerados y cupos generales. Las reservas vencidas, canceladas
+        y confirmadas no consumen esta cuota. Los sectores sin evento no admiten nuevas reservas.
   /lugares/sectores/generales/reservas/{idReserva}:
     delete:
       tags:

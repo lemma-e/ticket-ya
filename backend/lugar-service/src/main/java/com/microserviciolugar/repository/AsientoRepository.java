@@ -21,6 +21,10 @@ public interface AsientoRepository extends JpaRepository<AsientoEntity, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM AsientoEntity a WHERE a.id = :id")
     Optional<AsientoEntity> findByIdWithLugar(@Param("id") Long id);
+    // Scalar lookup before taking any inventory row lock.
+    @Query("SELECT COALESCE(s.idEvento, '') FROM AsientoEntity a LEFT JOIN a.sector s WHERE a.id = :id")
+    Optional<String> findEventoParaReserva(@Param("id") Long id);
+
     long countBySector_Id(Long idSector);
     List<AsientoEntity> findBySector_IdOrderByFilaAscColumnaAsc(Long idSector);
 

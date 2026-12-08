@@ -4,6 +4,7 @@ import com.microserviciolugar.entity.VentaGeneralEntity;
 import com.microserviciolugar.repository.ReservaGeneralRepository;
 import com.microserviciolugar.repository.SectorRepository;
 import com.microserviciolugar.repository.VentaGeneralRepository;
+import com.microserviciolugar.service.ReservaCuotaService;
 import com.microserviciolugar.service.ReservaGeneralService;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,7 @@ class ReservaGeneralServiceTest {
     @Mock private ReservaGeneralRepository reservaRepository;
     @Mock private VentaGeneralRepository ventaRepository;
     @Mock private EntityManager entityManager;
+    @Mock private ReservaCuotaService reservaCuotaService;
     @InjectMocks private ReservaGeneralService service;
 
     private SectorEntity sector(int capacidad, int reservados, int vendidos) {
@@ -48,6 +50,7 @@ class ReservaGeneralServiceTest {
     @Test
     void reservarDosDeTresDejaUnCupo() {
         SectorEntity s=sector(3,0,0);
+        when(sectorRepository.findEventoParaReserva(5L)).thenReturn(Optional.of("evento-1"));
         prepararBloqueo(s);
         sinReservasVencidas();
         when(reservaRepository.save(any(ReservaGeneralEntity.class))).thenAnswer(inv->inv.getArgument(0));
@@ -56,12 +59,17 @@ class ReservaGeneralServiceTest {
         assertEquals("RESERVADA",reserva.getEstado());
         assertEquals(2,s.getCuposReservados());
         assertEquals(1,s.getCupos()-s.getCuposReservados()-s.getCuposVendidos());
+        var orden = inOrder(sectorRepository, reservaCuotaService);
+        orden.verify(sectorRepository).findEventoParaReserva(5L);
+        orden.verify(reservaCuotaService).validarNuevaReserva("cliente-1", "evento-1", 2);
+        orden.verify(sectorRepository).findByIdParaActualizar(5L);
         verify(sectorRepository, times(2)).save(s);
     }
 
     @Test
     void noPermitirSobreReservaDelUltimoCupo() {
         SectorEntity s=sector(3,2,0);
+        when(sectorRepository.findEventoParaReserva(5L)).thenReturn(Optional.of("evento-1"));
         prepararBloqueo(s);
         sinReservasVencidas();
         assertThrows(IllegalStateException.class, () -> service.reservar(5L,"cliente-2",2));

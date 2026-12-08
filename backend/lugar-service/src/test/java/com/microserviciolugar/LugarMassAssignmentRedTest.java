@@ -9,6 +9,7 @@ import com.microserviciolugar.repository.LiberacionAsientoRepository;
 import com.microserviciolugar.repository.LugarRepository;
 import com.microserviciolugar.repository.SectorRepository;
 import com.microserviciolugar.service.LugarService;
+import com.microserviciolugar.service.ReservaCuotaService;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.ticketya.security.JwtPolicy;
 import com.ticketya.security.JwtTestKeys;
@@ -64,6 +65,7 @@ class LugarMassAssignmentRedTest {
     @MockitoBean private SectorRepository sectores;
     @MockitoBean private AsientoRepository asientos;
     @MockitoBean private LiberacionAsientoRepository liberaciones;
+    @MockitoBean private ReservaCuotaService cuota;
     private LugarEntity recintoPersistido;
 
     @DynamicPropertySource

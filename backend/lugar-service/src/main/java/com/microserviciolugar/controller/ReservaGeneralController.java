@@ -1,6 +1,7 @@
 package com.microserviciolugar.controller;
 
 import com.microserviciolugar.entity.ReservaGeneralEntity;
+import com.microserviciolugar.exception.ReservaCuotaNoDisponibleException;
 import com.microserviciolugar.service.ReservaGeneralService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -44,6 +45,8 @@ public class ReservaGeneralController {
                     "cantidad", reserva.getCantidad(),
                     "estado", reserva.getEstado(),
                     "reservaHasta", reserva.getReservaHasta().toString()));
+        } catch (ReservaCuotaNoDisponibleException e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(e.getMessage());
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
         }
