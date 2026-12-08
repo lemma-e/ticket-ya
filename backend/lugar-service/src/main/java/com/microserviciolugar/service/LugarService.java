@@ -1,6 +1,8 @@
 package com.microserviciolugar.service;
 
 import com.microserviciolugar.dto.AsientoPublicoDTO;
+import com.microserviciolugar.dto.CrearLugarRequest;
+import com.microserviciolugar.dto.CrearSectorRequest;
 import com.microserviciolugar.entity.AsientoEntity;
 import com.microserviciolugar.entity.LugarEntity;
 import com.microserviciolugar.entity.SectorEntity;
@@ -221,12 +223,17 @@ public class LugarService {
         }
     }
 
-    public LugarEntity guardarLugar(LugarEntity lugar) {
-        if (lugar == null) {
+    public LugarEntity guardarLugar(CrearLugarRequest solicitud) {
+        if (solicitud == null) {
             throw new IllegalArgumentException("Lugar no valido");
         }
-        if (lugar.getCiudad() != null) {
-            lugar.setCiudad(lugar.getCiudad().trim());
+        LugarEntity lugar = new LugarEntity();
+        lugar.setNombre(solicitud.getNombre());
+        lugar.setDireccion(solicitud.getDireccion());
+        lugar.setLatitud(solicitud.getLatitud());
+        lugar.setLongitud(solicitud.getLongitud());
+        if (solicitud.getCiudad() != null) {
+            lugar.setCiudad(solicitud.getCiudad().trim());
         }
         return lugarRepository.save(lugar);
     }
@@ -269,20 +276,23 @@ public class LugarService {
         return lugarRepository.findAll();
     }
 
-    public SectorEntity guardarSector(SectorEntity sector) {
-        if (sector == null) {
+    @Transactional
+    public SectorEntity guardarSector(CrearSectorRequest solicitud) {
+        if (solicitud == null) {
             throw new IllegalArgumentException("Sector no valido");
         }
+        SectorEntity sector = new SectorEntity();
+        sector.setNombre(solicitud.getNombre());
+        sector.setIdEvento(solicitud.getIdEvento());
+        sector.setCupos(solicitud.getCupos());
+        sector.setPrecio(solicitud.getPrecio());
+        sector.setTipo(solicitud.getTipo());
         if (sector.getTipo() == null || sector.getTipo().isBlank()) {
             sector.setTipo("NUMERADO");
         }
-        sector.setTipo(sector.getTipo().toUpperCase());
+        sector.setTipo(sector.getTipo().toUpperCase(java.util.Locale.ROOT));
         if (!"NUMERADO".equals(sector.getTipo()) && !"NO_NUMERADO".equals(sector.getTipo())) {
             throw new IllegalArgumentException("Tipo de sector no valido");
-        }
-        // Este endpoint crea sectores nuevos, no modifica cupos de sectores existentes
-        if (sector.getId() != null) {
-            throw new IllegalArgumentException("No se permiten modificaciones de sectores desde POST");
         }
         if ("NO_NUMERADO".equals(sector.getTipo())) {
             if (sector.getCupos() == null || sector.getCupos() <= 0 ||
@@ -290,14 +300,22 @@ public class LugarService {
                     sector.getIdEvento() == null || sector.getIdEvento().isBlank()) {
                 throw new IllegalArgumentException("El sector general requiere cupos, precio y evento");
             }
-            sector.setCuposReservados(0);
-            sector.setCuposVendidos(0);
         }
         // Se permite precio nulo o cero en un sector numerado aun sin configurar.
         // Toda cifra asignada debe caber sin redondeo en NUMERIC(19,2).
         if (sector.getPrecio() != null) {
             sector.setPrecio(normalizarPrecio(sector.getPrecio()));
         }
+        if (solicitud.getLugar() == null || solicitud.getLugar().getId() == null ||
+                solicitud.getLugar().getId() <= 0) {
+            throw new IllegalArgumentException("El sector requiere un lugar valido");
+        }
+        LugarEntity lugar = lugarRepository.findById(solicitud.getLugar().getId())
+                .orElseThrow(() -> new IllegalArgumentException("Lugar no encontrado"));
+        sector.setLugar(lugar);
+        // Ambos tipos empiezan sin reservas ni ventas; el caller no controla estos campos.
+        sector.setCuposReservados(0);
+        sector.setCuposVendidos(0);
         return sectorRepository.save(sector);
     }
 
