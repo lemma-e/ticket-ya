@@ -198,7 +198,7 @@ paths:
       tags:
       - Cliente
       summary: Iniciar sesion
-      description: Genera un JWT para CLIENTE ORGANIZADOR ADMINISTRADOR o PERSONAL_ACCESO
+      description: Genera un JWT para CLIENTE ORGANIZADOR ADMINISTRADOR o PERSONAL_ACCESO. Las cuentas privilegiadas requieren una credencial BCrypt configurada en el servidor. Se envia la contrasena original, nunca el hash.
       security: []
       requestBody:
         required: true

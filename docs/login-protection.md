@@ -133,8 +133,9 @@ closed when Redis is unavailable; existing JWTs retain their normal lifetime.
 Dummy BCrypt reduces the main timing discrepancy, but database latency,
 different legacy BCrypt costs and other observable effects mean it does not
 prove constant-time authentication or total elimination of enumeration.
-The privileged password storage and registration policy are not redesigned
-in this finding. Review compatibility for any legacy credential that relied
+S03-05 did not redesign privileged password storage or registration.
+S03-10 supersedes the privileged credential verification described above; see
+[privileged credential security](privileged-credential-security.md). Review compatibility for any legacy credential that relied
 on BCrypt truncation; no existing hashes are rewritten. No credentials are
 logged or added to the repository.
 
