@@ -101,6 +101,25 @@ class LoginAbuseRedisIT extends LoginAbuseFixture {
     }
 
     @Test
+    void bcryptRealPrivilegiadoCompartePresupuestoRedis() {
+        var real = new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(10);
+        var servicio = new com.microserviciocliente.servise.LoginService(clientes, real, jwt, limiterA);
+        String password = "privilegiado-redis-sintetico";
+        String hash = real.encode(password);
+        org.springframework.test.util.ReflectionTestUtils.setField(servicio, "idAdmin", "admin-real-prueba");
+        org.springframework.test.util.ReflectionTestUtils.setField(servicio, "claveAdmin", hash);
+        assertEquals("ADMINISTRADOR", servicio.ingresar("admin-real-prueba", password).get("rol"));
+        for (int i = 0; i < 4; i++) {
+            assertThrows(IllegalArgumentException.class, () -> servicio.ingresar("admin-real-prueba", hash));
+        }
+        assertThrows(LoginRateLimitedException.class, () -> servicio.ingresar("admin-real-prueba", password));
+        // The second independent connection observes the same budget.
+        assertThrows(LoginRateLimitedException.class, () -> limiterB.acquire("admin-real-prueba"));
+        verify(jwt, times(1)).generarToken("admin-real-prueba", "ADMINISTRADOR");
+        verifyNoInteractions(clientes);
+    }
+
+    @Test
     void contratoHttp429NoStoreRetryAfterYNoConsultaCredenciales() throws Exception {
         var mvc = MockMvcBuilders.standaloneSetup(controller).build();
         String body = """

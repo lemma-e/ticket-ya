@@ -8,6 +8,7 @@ import com.microserviciocliente.servise.RedisLoginAttemptLimiter;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
@@ -21,6 +22,10 @@ abstract class LoginAbuseFixture {
     static final String WRONG = "clave-incorrecta-sintetica";
     static final String CUSTOMER_PASSWORD = "cliente-clave-sintetica";
     static final String CUSTOMER_HASH = "$2a$10$" + "A".repeat(53);
+    private static final BCryptPasswordEncoder FIXTURE_ENCODER = new BCryptPasswordEncoder(10);
+    private static final String ADMIN_HASH = FIXTURE_ENCODER.encode("admin-clave-sintetica");
+    private static final String ORGANIZADOR_HASH = FIXTURE_ENCODER.encode("organizador-clave-sintetica");
+    private static final String ACCESO_HASH = FIXTURE_ENCODER.encode("acceso-clave-sintetica");
     static final String GENERIC_ERROR = "Usuario o contraseña incorrectos";
     ClienteRepository clientes;
     PasswordEncoder encoder;
@@ -33,6 +38,9 @@ abstract class LoginAbuseFixture {
         jwt = mock(JwtService.class);
         when(encoder.encode(any(CharSequence.class))).thenReturn("hash-ficticio-sintetico");
         when(encoder.matches(CUSTOMER_PASSWORD, CUSTOMER_HASH)).thenReturn(true);
+        when(encoder.matches("admin-clave-sintetica", ADMIN_HASH)).thenReturn(true);
+        when(encoder.matches("organizador-clave-sintetica", ORGANIZADOR_HASH)).thenReturn(true);
+        when(encoder.matches("acceso-clave-sintetica", ACCESO_HASH)).thenReturn(true);
         when(jwt.generarToken(anyString(), anyString())).thenReturn("jwt-sintetico");
         when(clientes.findById(anyString())).thenReturn(Optional.empty());
         ClienteEntity cliente = new ClienteEntity();
@@ -42,11 +50,11 @@ abstract class LoginAbuseFixture {
 
         LoginService login = new LoginService(clientes, encoder, jwt, limiter);
         ReflectionTestUtils.setField(login, "idAdmin", "admin-prueba");
-        ReflectionTestUtils.setField(login, "claveAdmin", "admin-clave-sintetica");
+        ReflectionTestUtils.setField(login, "claveAdmin", ADMIN_HASH);
         ReflectionTestUtils.setField(login, "idOrganizador", "organizador-prueba");
-        ReflectionTestUtils.setField(login, "claveOrganizador", "organizador-clave-sintetica");
+        ReflectionTestUtils.setField(login, "claveOrganizador", ORGANIZADOR_HASH);
         ReflectionTestUtils.setField(login, "idAcceso", "acceso-prueba");
-        ReflectionTestUtils.setField(login, "claveAcceso", "acceso-clave-sintetica");
+        ReflectionTestUtils.setField(login, "claveAcceso", ACCESO_HASH);
         controller = new ClienteController();
         ReflectionTestUtils.setField(controller, "loginService", login);
         clearInvocations(clientes, encoder, jwt);

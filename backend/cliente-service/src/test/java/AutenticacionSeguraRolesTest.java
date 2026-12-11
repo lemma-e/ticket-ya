@@ -31,11 +31,11 @@ class AutenticacionSeguraRolesTest {
         login = new LoginService(clientes, encoder, new JwtService(KEYS.privateFile(), KEYS.publicFile()),
                 mock(RedisLoginAttemptLimiter.class));
         ReflectionTestUtils.setField(login, "idAdmin", "admin-test");
-        ReflectionTestUtils.setField(login, "claveAdmin", "clave-admin-correcta");
+        ReflectionTestUtils.setField(login, "claveAdmin", encoder.encode("clave-admin-correcta"));
         ReflectionTestUtils.setField(login, "idOrganizador", "organizador-test");
-        ReflectionTestUtils.setField(login, "claveOrganizador", "clave-organizador-correcta");
+        ReflectionTestUtils.setField(login, "claveOrganizador", encoder.encode("clave-organizador-correcta"));
         ReflectionTestUtils.setField(login, "idAcceso", "personal-test");
-        ReflectionTestUtils.setField(login, "claveAcceso", "clave-personal-correcta");
+        ReflectionTestUtils.setField(login, "claveAcceso", encoder.encode("clave-personal-correcta"));
     }
 
     private Jwt claims(String token) {

@@ -26,7 +26,7 @@ Proyecto desarrollado originalmente en la materia Arquitecturas Web de TUDAI, Fa
 ## Ejecución local
 
 1. Copiar el archivo `.env.example` a `.env`.
-2. Completar las variables de entorno requeridas con credenciales propias.
+2. Completar las variables de entorno requeridas con credenciales propias. Las cuentas privilegiadas requieren hashes BCrypt; consultar [configuración y migración](docs/privileged-credential-security.md) antes de iniciar o actualizar Cliente.
 3. Generar el par de claves RSA fuera del repositorio (una sola vez por entorno):
    ```powershell
    java scripts/security/GenerateJwtKeys.java ../ticketya-keys
