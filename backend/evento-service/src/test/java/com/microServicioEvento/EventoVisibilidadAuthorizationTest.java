@@ -47,7 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(EventoController.class)
 @Import({SecurityConfig.class, EventoService.class})
 @TestPropertySource(properties = {
-        "ticketya.internal.key=" + EventoVisibilidadAuthorizationTest.INTERNA
+        "ticketya.internal.ticket-evento.key=" + EventoVisibilidadAuthorizationTest.INTERNA
 })
 class EventoVisibilidadAuthorizationTest {
 

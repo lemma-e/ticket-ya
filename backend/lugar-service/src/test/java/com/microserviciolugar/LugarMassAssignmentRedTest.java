@@ -46,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(LugarController.class)
 @Import({SecurityConfig.class, LugarService.class})
 @TestPropertySource(properties = {
-        "ticketya.internal.key=synthetic-mass-assignment-test",
+        "ticketya.internal.ticket-lugar.key=synthetic-mass-assignment-test",
         "ticketya.reservas.limpieza-ms=3600000",
         "ticketya.demo.seed=false"
 })

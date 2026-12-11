@@ -43,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(TicketController.class)
 @Import({SecurityConfig.class, TicketService.class, PermisosTicketService.class})
 @TestPropertySource(properties = {
-        "ticketya.internal.key=" + RevisionDevolucionAuthorizationTest.INTERNA
+        "ticketya.internal.evento-ticket.key=" + RevisionDevolucionAuthorizationTest.INTERNA
 })
 class RevisionDevolucionAuthorizationTest {
 

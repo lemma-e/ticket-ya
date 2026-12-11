@@ -67,7 +67,7 @@ class EsquemaReproducibleIT {
                         "--spring.data.redis.port=6399",
                         "--spring.mongodb.uri=mongodb://127.0.0.1:27099/ticketya_schema_test?serverSelectionTimeoutMS=1000",
                         "--ticketya.jwt.public-key-file=" + JwtTestKeys.current().publicFile(),
-                        "--ticketya.internal.key=test-only-internal-key");
+                        "--ticketya.internal.evento-ticket.key=test-only-internal-key");
     }
 
     private void verificarEsquema(JdbcTemplate jdbc) {

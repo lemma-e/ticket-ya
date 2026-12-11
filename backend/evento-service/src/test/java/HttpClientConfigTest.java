@@ -18,7 +18,8 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 class HttpClientConfigTest {
 
     private static final String URL =
-            "http://localhost:8083/lugares";
+            "http://localhost:8083/lugares/interno/eventos/evento-1/configuracion";
+    private static final String POST_URL = "http://localhost:8083/lugares/interno/eventos/precios-minimos";
 
     private static final String CLAVE = "clave-interna-prueba";
 
@@ -39,7 +40,7 @@ class HttpClientConfigTest {
 
         assertThrows(IllegalArgumentException.class,
                 () -> new AppConfig().restTemplate(
-                        CLAVE, conexion, lectura,
+                        "", CLAVE, "", "http://localhost:8081", "http://localhost:8083", "http://localhost:8084", conexion, lectura,
                         1, 0, 3, 10000));
     }
 
@@ -48,7 +49,7 @@ class HttpClientConfigTest {
         MDC.put("traceId", "trace-prueba");
 
         RestTemplate cliente = new AppConfig().restTemplate(
-                CLAVE, 2000, 5000,
+                "", CLAVE, "", "http://localhost:8081", "http://localhost:8083", "http://localhost:8084", 2000, 5000,
                 1, 0, 1, 10000);
 
         MockRestServiceServer servidor =
@@ -87,7 +88,7 @@ class HttpClientConfigTest {
         MDC.remove("traceId");
 
         RestTemplate cliente = new AppConfig().restTemplate(
-                CLAVE, 2000, 5000,
+                "", CLAVE, "", "http://localhost:8081", "http://localhost:8083", "http://localhost:8084", 2000, 5000,
                 1, 0, 1, 10000);
 
         MockRestServiceServer servidor =
@@ -103,7 +104,7 @@ class HttpClientConfigTest {
                 .andRespond(withStatus(
                         HttpStatus.SERVICE_UNAVAILABLE));
 
-        servidor.expect(requestTo(URL))
+        servidor.expect(requestTo(POST_URL))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header("X-TicketYa-Internal", CLAVE))
                 .andExpect(request -> assertNull(
@@ -124,7 +125,7 @@ class HttpClientConfigTest {
 
         assertThrows(HttpServerErrorException.class,
                 () -> cliente.postForObject(
-                        URL, "compra", String.class));
+                        POST_URL, "compra", String.class));
 
         servidor.verify();
     }

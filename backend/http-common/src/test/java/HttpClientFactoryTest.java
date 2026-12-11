@@ -17,6 +17,7 @@ class HttpClientFactoryTest {
     void trazaPublicaNoAgregaClaveInterna(boolean conTraza) throws Exception {
         HttpRequest request = mock(HttpRequest.class);
         HttpHeaders headers = new HttpHeaders();
+        headers.set("X-TicketYa-Internal", "synthetic-caller-header");
         when(request.getHeaders()).thenReturn(headers);
 
         ClientHttpRequestExecution execution = mock(ClientHttpRequestExecution.class);

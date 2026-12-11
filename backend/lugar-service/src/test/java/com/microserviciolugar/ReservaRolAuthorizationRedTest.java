@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // Real Spring MVC and JWT authorization, with business service doubles.
 @WebMvcTest({LugarController.class, ReservaGeneralController.class})
 @Import({SecurityConfig.class, InternoAuth.class})
-@TestPropertySource(properties = "ticketya.internal.key=synthetic-s0307-internal")
+@TestPropertySource(properties = "ticketya.internal.ticket-lugar.key=synthetic-s0307-internal")
 class ReservaRolAuthorizationRedTest {
 
     private static final String TITULAR = "cliente-sintetico-s0307";

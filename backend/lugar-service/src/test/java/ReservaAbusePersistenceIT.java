@@ -49,7 +49,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         "ticketya.demo.seed=false",
         "ticketya.reservas.limpieza-ms=3600000",
         "ticketya.reservas.max-entradas=4",
-        "ticketya.internal.key=synthetic-reserva-abuse-persistence",
+        "ticketya.internal.ticket-lugar.key=synthetic-reserva-abuse-persistence",
         "spring.data.redis.host=127.0.0.1",
         "spring.data.redis.port=6399"
 })
@@ -380,7 +380,7 @@ class ReservaAbusePersistenceIT {
                         "--ticketya.demo.seed=false",
                         "--ticketya.reservas.limpieza-ms=3600000",
                         "--ticketya.reservas.max-entradas=" + limite,
-                        "--ticketya.internal.key=synthetic-s0308-instancia-b",
+                        "--ticketya.internal.ticket-lugar.key=synthetic-s0308-instancia-b",
                         "--ticketya.jwt.public-key-file=" + JwtTestKeys.current().publicFile(),
                         "--spring.data.redis.host=127.0.0.1",
                         "--spring.data.redis.port=6399");

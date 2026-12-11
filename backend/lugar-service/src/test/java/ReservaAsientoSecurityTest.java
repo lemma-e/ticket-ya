@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ContextConfiguration(classes = LugarServiceApplication.class)
 @Import(SecurityConfig.class)
 @TestPropertySource(properties = {
-        "ticketya.internal.key=clave-interna-prueba"
+        "ticketya.internal.ticket-lugar.key=clave-interna-prueba"
 })
 class ReservaAsientoSecurityTest {
 

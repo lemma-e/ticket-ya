@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.devtools.restart.enabled=false",
         "ticketya.demo.seed=false",
 
-        "ticketya.internal.key=fixture-interna-s03-03-persistence"
+        "ticketya.internal.evento-ticket.key=fixture-interna-s03-03-persistence"
 })
 @AutoConfigureMockMvc
 class RevisionDevolucionPersistenceIT {

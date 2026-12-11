@@ -47,7 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(CancelacionEventoController.class)
 @Import({SecurityConfig.class, CancelacionEventoService.class})
 @TestPropertySource(properties = {
-        "ticketya.internal.key=fixture-interna-s03-01"
+        "ticketya.internal.evento-ticket.key=fixture-interna-s03-01"
 })
 class CancelacionEventoAuthorizationTest {
 

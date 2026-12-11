@@ -22,7 +22,7 @@ class EventoInternoUriTest {
 
     @Test
     void clienteConfiguradoConsultaInternoConClaveYSinJwt() {
-        var rest = new AppConfig().restTemplate(CLAVE, 2000, 5000, 0, 0, 3, 10000);
+        var rest = new AppConfig().restTemplate(CLAVE, "", "", BASE, "http://localhost:8081", "http://localhost:8083", 2000, 5000, 0, 0, 3, 10000);
         var servidor = MockRestServiceServer.bindTo(rest).build();
 
         servidor.expect(requestTo(BASE + "/evento/interno/eventos/evento-1"))
