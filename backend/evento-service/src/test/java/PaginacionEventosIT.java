@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.cache.type=simple",
         "ticketya.demo.seed=false",
 
-        "ticketya.internal.key=test-only-internal-key"
+        "ticketya.internal.ticket-evento.key=test-only-internal-key"
 })
 @AutoConfigureMockMvc
 class PaginacionEventosIT {

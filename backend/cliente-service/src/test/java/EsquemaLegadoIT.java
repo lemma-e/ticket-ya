@@ -78,7 +78,7 @@ class EsquemaLegadoIT {
                         "--spring.mongodb.uri=mongodb://127.0.0.1:27099/ticketya_schema_test?serverSelectionTimeoutMS=1000",
                         "--ticketya.jwt.public-key-file=" + JwtTestKeys.current().publicFile(),
                         "--ticketya.jwt.private-key-file=" + JwtTestKeys.current().privateFile(),
-                        "--ticketya.internal.key=test-only-internal-key");
+                        "--ticketya.internal.evento-cliente.key=test-only-internal-key");
     }
 
 

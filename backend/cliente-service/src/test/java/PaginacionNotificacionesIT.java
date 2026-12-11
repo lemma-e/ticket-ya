@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "ticketya.notificaciones.email.habilitado=false",
         "spring.mongodb.uri=mongodb://127.0.0.1:27099/ticketya_schema_test?serverSelectionTimeoutMS=1000",
 
-        "ticketya.internal.key=test-only-internal-key"
+        "ticketya.internal.evento-cliente.key=test-only-internal-key"
 })
 @AutoConfigureMockMvc
 class PaginacionNotificacionesIT {

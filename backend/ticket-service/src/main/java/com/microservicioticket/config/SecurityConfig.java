@@ -1,6 +1,9 @@
 package com.microservicioticket.config;
 
 import com.ticketya.security.JwtPolicy;
+import com.ticketya.security.InternalLink;
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.Collections;
 import com.ticketya.security.JwtPublicKey;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -19,14 +22,15 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.authorization.AuthorizationDecision;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
-    @Value("${ticketya.internal.key}") private String claveInterna;
+    @Value("${ticketya.internal.evento-ticket.key:}") private String keyEventoTicket;
+    @Value("${ticketya.internal.ticket-evento.key:}") private String keyTicketEvento;
+    @Value("${ticketya.internal.ticket-cliente.key:}") private String keyTicketCliente;
+    @Value("${ticketya.internal.ticket-lugar.key:}") private String keyTicketLugar;
 
     @Bean
     public JwtDecoder jwtDecoder(@Value("${ticketya.jwt.public-key-file}") String file) {
@@ -35,6 +39,7 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        InternalLink.requireDistinct(keyEventoTicket, keyTicketEvento, keyTicketCliente, keyTicketLugar);
         var authorities = new JwtGrantedAuthoritiesConverter();
         authorities.setAuthoritiesClaimName("roles");
         authorities.setAuthorityPrefix("ROLE_");
@@ -43,9 +48,9 @@ public class SecurityConfig {
         return http.csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // Estas rutas solo aceptan la clave privada entre microservicios
-                        .requestMatchers("/ticket/interno/**")
-                        .access((usuario, contexto) -> new AuthorizationDecision(esInterna(contexto.getRequest().getHeader("X-TicketYa-Internal"))))
+                        // Solo las operaciones internas explicitamente autorizadas
+                        .requestMatchers("/ticket/interno", "/ticket/interno/**")
+                        .access((usuario, contexto) -> new AuthorizationDecision(esInterna(contexto.getRequest())))
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
@@ -54,8 +59,9 @@ public class SecurityConfig {
                 .build();
     }
 
-    private boolean esInterna(String recibida) {
-        return claveInterna != null && !claveInterna.isBlank() && recibida != null
-                && MessageDigest.isEqual(claveInterna.getBytes(StandardCharsets.UTF_8), recibida.getBytes(StandardCharsets.UTF_8));
+    private boolean esInterna(HttpServletRequest request) {
+        var received = Collections.list(request.getHeaders(InternalLink.HEADER));
+        return InternalLink.EVENTO_TICKET.authenticates(keyEventoTicket, received,
+                        request.getMethod(), request.getRequestURI());
     }
 }

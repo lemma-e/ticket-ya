@@ -43,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 // Minimal web context: production security and controller, no database or mailer.
 @SpringJUnitWebConfig(classes = ClienteRolAuthorizationRedTest.Config.class)
-@TestPropertySource(properties = "ticketya.internal.key=synthetic-s0307-internal")
+@TestPropertySource(properties = "ticketya.internal.evento-cliente.key=synthetic-s0307-internal")
 class ClienteRolAuthorizationRedTest {
 
     private static final String TITULAR = "cliente-sintetico-s0307";

@@ -44,7 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // Real role checks and persisted-owner lookup logic, using repository doubles.
 @WebMvcTest({CompraController.class, TicketController.class})
 @Import({SecurityConfig.class, PermisosTicketService.class})
-@TestPropertySource(properties = "ticketya.internal.key=synthetic-s0307-internal")
+@TestPropertySource(properties = "ticketya.internal.evento-ticket.key=synthetic-s0307-internal")
 class CompraTicketRolAuthorizationRedTest {
 
     private static final String TITULAR = "cliente-sintetico-s0307";

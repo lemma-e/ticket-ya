@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(ReservaGeneralController.class)
 @Import({SecurityConfig.class, InternoAuth.class})
 @TestPropertySource(properties = {
-        "ticketya.internal.key=clave-interna-prueba-2026"
+        "ticketya.internal.ticket-lugar.key=clave-interna-prueba-2026"
 })
 class CancelacionReservaSecurityTest {
 

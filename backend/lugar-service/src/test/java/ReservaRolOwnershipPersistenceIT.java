@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.devtools.restart.enabled=false",
         "ticketya.demo.seed=false",
         "ticketya.reservas.limpieza-ms=3600000",
-        "ticketya.internal.key=synthetic-reserva-role-persistence",
+        "ticketya.internal.ticket-lugar.key=synthetic-reserva-role-persistence",
         "spring.data.redis.host=127.0.0.1",
         "spring.data.redis.port=6399"
 })

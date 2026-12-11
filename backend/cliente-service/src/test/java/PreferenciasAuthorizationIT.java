@@ -37,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringJUnitWebConfig(classes = PreferenciasAuthorizationIT.Config.class)
 @TestPropertySource(properties = {
-        "ticketya.internal.key=test-only-internal-key"
+        "ticketya.internal.evento-cliente.key=test-only-internal-key"
 })
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)

@@ -45,7 +45,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         "ticketya.flyway.adopt-existing=false",
         "spring.jpa.hibernate.ddl-auto=validate",
         "spring.flyway.enabled=true",
-        "ticketya.internal.key=fixture-interna-s0309-no-produccion",
+        "ticketya.internal.evento-ticket.key=fixture-interna-s0309-no-produccion",
         "ticketya.acceso.id=operador-s0309-persistencia",
         "ticketya.acceso.event-ids=evento-a-s0309, evento-b-s0309",
         "spring.data.redis.host=127.0.0.1",

@@ -9,8 +9,8 @@
     <packaging>pom</packaging>
 
     <modules>
-        <module>http-common</module>
         <module>security-common</module>
+        <module>http-common</module>
         <module>cliente-service</module>
         <module>evento-service</module>
         <module>lugar-service</module>

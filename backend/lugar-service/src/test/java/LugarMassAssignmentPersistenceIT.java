@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.devtools.restart.enabled=false",
         "ticketya.demo.seed=false",
         "ticketya.reservas.limpieza-ms=3600000",
-        "ticketya.internal.key=synthetic-mass-assignment-persistence",
+        "ticketya.internal.ticket-lugar.key=synthetic-mass-assignment-persistence",
         "spring.data.redis.host=127.0.0.1",
         "spring.data.redis.port=6399"
 })

@@ -101,7 +101,7 @@ abstract class EscaneoEventoScopeFixture {
 @WebMvcTest(TicketController.class)
 @Import({SecurityConfig.class, TicketService.class, PermisosTicketService.class})
 @TestPropertySource(properties = {
-        "ticketya.internal.key=" + EscaneoEventoScopeFixture.CLAVE_INTERNA,
+        "ticketya.internal.evento-ticket.key=" + EscaneoEventoScopeFixture.CLAVE_INTERNA,
         "ticketya.acceso.id=" + EscaneoEventoScopeFixture.OPERADOR,
         "ticketya.acceso.event-ids=" + EscaneoEventoScopeFixture.EVENTO_A + "," + EscaneoEventoScopeFixture.EVENTO_B
 })
@@ -138,7 +138,7 @@ class EscaneoEventoScopeRedTest extends EscaneoEventoScopeFixture {
 @WebMvcTest(TicketController.class)
 @Import({SecurityConfig.class, TicketService.class, PermisosTicketService.class})
 @TestPropertySource(properties = {
-        "ticketya.internal.key=" + EscaneoEventoScopeFixture.CLAVE_INTERNA,
+        "ticketya.internal.evento-ticket.key=" + EscaneoEventoScopeFixture.CLAVE_INTERNA,
         "ticketya.acceso.id=" + EscaneoEventoScopeFixture.OPERADOR,
         "ticketya.acceso.event-ids="
 })
