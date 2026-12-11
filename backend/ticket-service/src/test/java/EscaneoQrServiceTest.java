@@ -52,8 +52,9 @@ public class    EscaneoQrServiceTest {
 
     @Test
     void qrValidoMarcaUsado() {
-        TicketEntity t = ticket();
+        TicketEntity t = ticketConCompra();
         when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO)).thenReturn(Optional.of(t));
+        when(compraRepository.findById(10L)).thenReturn(Optional.of(compra("CONFIRMADA")));
         when(restTemplate.getForObject(URL, Map.class))
                 .thenReturn(Map.of("id", EVENTO, "estado", "PUBLICADO"));
         when(ticketRepository.saveAndFlush(t)).thenReturn(t);
@@ -62,14 +63,15 @@ public class    EscaneoQrServiceTest {
 
         assertTrue(resultado.isUsado());
         verify(ticketRepository).saveAndFlush(t);
-        assertNull(t.getIdCompra());
-        verifyNoInteractions(compraRepository);
+        assertEquals(10L, t.getIdCompra());
+        verify(compraRepository).findById(10L);
     }
 
     @Test
     void qrDeEventoAgotadoPuedeIngresar() {
-        TicketEntity t = ticket();
+        TicketEntity t = ticketConCompra();
         when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO)).thenReturn(Optional.of(t));
+        when(compraRepository.findById(10L)).thenReturn(Optional.of(compra("CONFIRMADA")));
         when(restTemplate.getForObject(URL, Map.class))
                 .thenReturn(Map.of("id", EVENTO, "estado", "AGOTADO"));
         when(ticketRepository.saveAndFlush(t)).thenReturn(t);
@@ -126,8 +128,9 @@ public class    EscaneoQrServiceTest {
 
     @Test
     void noPermiteEventoCancelado() {
-        TicketEntity t = ticket();
+        TicketEntity t = ticketConCompra();
         when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO)).thenReturn(Optional.of(t));
+        when(compraRepository.findById(10L)).thenReturn(Optional.of(compra("CONFIRMADA")));
         when(restTemplate.getForObject(URL, Map.class))
                 .thenReturn(Map.of("id", EVENTO, "estado", "CANCELADO"));
 
@@ -155,7 +158,8 @@ public class    EscaneoQrServiceTest {
 
     @Test
     void siEventoNoRespondeNoMarcaUsado() {
-        when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO)).thenReturn(Optional.of(ticket()));
+        when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO)).thenReturn(Optional.of(ticketConCompra()));
+        when(compraRepository.findById(10L)).thenReturn(Optional.of(compra("CONFIRMADA")));
         when(restTemplate.getForObject(URL, Map.class))
                 .thenThrow(new ResourceAccessException("Servicio caido"));
         assertThrows(ResourceAccessException.class,

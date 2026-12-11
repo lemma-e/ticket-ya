@@ -808,6 +808,7 @@ paths:
         operar si su identidad JWT coincide con el operador configurado y el evento
         esta asignado. Se deniega antes de consultar el QR. Un QR valido queda marcado
         como utilizado; un QR inexistente o de otro evento produce la misma respuesta 404.
+        El ingreso requiere una compra asociada existente y confirmada.
       parameters:
       - name: qrCode
         in: query
@@ -827,7 +828,7 @@ paths:
         '404':
           description: Ticket no encontrado en el evento solicitado
         '409':
-          description: Entrada utilizada, devolucion no habilitada, compra no confirmada o evento no habilitado
+          description: Entrada utilizada, devolucion no habilitada, compra ausente, inexistente o no confirmada, o evento no habilitado
         '401':
           description: JWT faltante o invalido
         '403':

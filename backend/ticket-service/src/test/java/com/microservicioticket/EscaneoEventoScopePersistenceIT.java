@@ -212,6 +212,20 @@ class EscaneoEventoScopePersistenceIT {
         verifyNoInteractions(eventos);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"PERSONAL_ACCESO", "ADMINISTRADOR"})
+    void ticketSinCompraNoHabilitaIngreso(String rol) throws Exception {
+        TicketEntity t = entrada(A);
+        t.setIdCompra(null);
+        t = tickets.saveAndFlush(t);
+        String sub = "ADMINISTRADOR".equals(rol) ? "admin-s0309" : OPERADOR;
+        var respuesta = escanear(t.getQrCode(), A, jwt(rol, sub)).getResponse();
+        assertEquals(409, respuesta.getStatus());
+        assertEquals("La entrada no tiene una compra asociada", respuesta.getContentAsString());
+        estado(t, false);
+        verifyNoInteractions(eventos);
+    }
+
     @Test
     void compraPendienteNoHabilitaIngreso() throws Exception {
         TicketEntity t = entrada(A, "PENDIENTE_CONFIRMACION", "SIN_SOLICITUD", false);
