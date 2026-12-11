@@ -144,3 +144,9 @@ Retain these notes for the Phase 3 final handoff.
   backups contain legacy plaintext credentials. Do not prune volumes or
   delete rollback materials indiscriminately. Do not restore database backups
   automatically in response to a configuration or image failure.
+
+## Provisioning follow-up
+
+See [Privileged password provisioning](privileged-password-provisioning.md) for
+the offline operator tool and residual password policy. Runtime authentication
+and the previous BCrypt migration remain unchanged.
