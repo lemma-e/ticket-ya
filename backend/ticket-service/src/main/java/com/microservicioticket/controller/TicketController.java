@@ -190,10 +190,11 @@ public class TicketController {
 
     /**
      * escanear un QR en la puerta del evento
-     * la validacion de rol se agrega junto con JWT en la integracion 04
+     * verificar el rol y el evento asignado antes de consultar el QR
      */
     @PostMapping("/escanearQrcode")
-    @PreAuthorize("hasAnyRole('PERSONAL_ACCESO', 'ADMINISTRADOR')")
+    @PreAuthorize("hasRole('ADMINISTRADOR') or " +
+            "(hasRole('PERSONAL_ACCESO') and @permisosTicket.accesoAsignado(authentication.name, #idEvento))")
     public ResponseEntity<?> escanearQrcode(@RequestParam String qrCode,
                                              @RequestParam String idEvento) {
         try {

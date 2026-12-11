@@ -47,9 +47,10 @@ public interface TicketRepository extends JpaRepository<TicketEntity, Long> {
     @Query("SELECT t FROM TicketEntity t WHERE t.id = :id")
     Optional<TicketEntity> findByIdParaRevision(@Param("id") Long id);
 
-    // bloquear el ticket por QR para impedir ingresos simultaneos
+    // bloquear solo el ticket del evento autorizado para impedir ingresos simultaneos
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT t FROM TicketEntity t WHERE t.qrCode = :qrCode")
-    Optional<TicketEntity> findByQrCodeParaRevision(@Param("qrCode") String qrCode);
+    @Query("SELECT t FROM TicketEntity t WHERE t.qrCode = :qrCode AND t.idEvento = :idEvento")
+    Optional<TicketEntity> findByQrCodeYEventoParaRevision(@Param("qrCode") String qrCode,
+                                                          @Param("idEvento") String idEvento);
 
 }

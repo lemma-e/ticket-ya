@@ -53,7 +53,7 @@ public class    EscaneoQrServiceTest {
     @Test
     void qrValidoMarcaUsado() {
         TicketEntity t = ticket();
-        when(ticketRepository.findByQrCodeParaRevision(QR)).thenReturn(Optional.of(t));
+        when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO)).thenReturn(Optional.of(t));
         when(restTemplate.getForObject(URL, Map.class))
                 .thenReturn(Map.of("id", EVENTO, "estado", "PUBLICADO"));
         when(ticketRepository.saveAndFlush(t)).thenReturn(t);
@@ -69,7 +69,7 @@ public class    EscaneoQrServiceTest {
     @Test
     void qrDeEventoAgotadoPuedeIngresar() {
         TicketEntity t = ticket();
-        when(ticketRepository.findByQrCodeParaRevision(QR)).thenReturn(Optional.of(t));
+        when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO)).thenReturn(Optional.of(t));
         when(restTemplate.getForObject(URL, Map.class))
                 .thenReturn(Map.of("id", EVENTO, "estado", "AGOTADO"));
         when(ticketRepository.saveAndFlush(t)).thenReturn(t);
@@ -81,7 +81,7 @@ public class    EscaneoQrServiceTest {
     void noPermiteReutilizarElQr() {
         TicketEntity t = ticket();
         t.setUsado(true);
-        when(ticketRepository.findByQrCodeParaRevision(QR)).thenReturn(Optional.of(t));
+        when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO)).thenReturn(Optional.of(t));
 
         IllegalStateException error = assertThrows(IllegalStateException.class,
                 () -> ticketService.marcarEntradaUtilizada(QR, EVENTO));
@@ -92,11 +92,11 @@ public class    EscaneoQrServiceTest {
 
     @Test
     void noPermiteQrDeOtroEvento() {
-        when(ticketRepository.findByQrCodeParaRevision(QR)).thenReturn(Optional.of(ticket()));
+        when(ticketRepository.findByQrCodeYEventoParaRevision(QR, "evento-2")).thenReturn(Optional.empty());
 
-        IllegalStateException error = assertThrows(IllegalStateException.class,
+        NoSuchElementException error = assertThrows(NoSuchElementException.class,
                 () -> ticketService.marcarEntradaUtilizada(QR, "evento-2"));
-        assertEquals("El QR no pertenece a este evento", error.getMessage());
+        assertEquals("Ticket no encontrado", error.getMessage());
         verifyNoInteractions(restTemplate);
         verify(ticketRepository, never()).saveAndFlush(any());
     }
@@ -105,7 +105,7 @@ public class    EscaneoQrServiceTest {
     void noPermiteEntradaDevuelta() {
         TicketEntity t = ticket();
         t.setEstadoDevolucion("DEVUELTA");
-        when(ticketRepository.findByQrCodeParaRevision(QR)).thenReturn(Optional.of(t));
+        when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO)).thenReturn(Optional.of(t));
 
         assertThrows(IllegalStateException.class,
                 () -> ticketService.marcarEntradaUtilizada(QR, EVENTO));
@@ -117,7 +117,7 @@ public class    EscaneoQrServiceTest {
     void noPermiteDevolucionPendiente() {
         TicketEntity t = ticket();
         t.setEstadoDevolucion("PENDIENTE");
-        when(ticketRepository.findByQrCodeParaRevision(QR)).thenReturn(Optional.of(t));
+        when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO)).thenReturn(Optional.of(t));
 
         assertThrows(IllegalStateException.class,
                 () -> ticketService.marcarEntradaUtilizada(QR, EVENTO));
@@ -127,7 +127,7 @@ public class    EscaneoQrServiceTest {
     @Test
     void noPermiteEventoCancelado() {
         TicketEntity t = ticket();
-        when(ticketRepository.findByQrCodeParaRevision(QR)).thenReturn(Optional.of(t));
+        when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO)).thenReturn(Optional.of(t));
         when(restTemplate.getForObject(URL, Map.class))
                 .thenReturn(Map.of("id", EVENTO, "estado", "CANCELADO"));
 
@@ -138,7 +138,7 @@ public class    EscaneoQrServiceTest {
 
     @Test
     void noPermiteQrInexistente() {
-        when(ticketRepository.findByQrCodeParaRevision(QR)).thenReturn(Optional.empty());
+        when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO)).thenReturn(Optional.empty());
         assertThrows(NoSuchElementException.class,
                 () -> ticketService.marcarEntradaUtilizada(QR, EVENTO));
         verifyNoInteractions(restTemplate);
@@ -155,7 +155,7 @@ public class    EscaneoQrServiceTest {
 
     @Test
     void siEventoNoRespondeNoMarcaUsado() {
-        when(ticketRepository.findByQrCodeParaRevision(QR)).thenReturn(Optional.of(ticket()));
+        when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO)).thenReturn(Optional.of(ticket()));
         when(restTemplate.getForObject(URL, Map.class))
                 .thenThrow(new ResourceAccessException("Servicio caido"));
         assertThrows(ResourceAccessException.class,
@@ -185,7 +185,7 @@ public class    EscaneoQrServiceTest {
         assertEquals(mensaje, error.getMessage());
         assertFalse(t.isUsado());
 
-        verify(ticketRepository).findByQrCodeParaRevision(QR);
+        verify(ticketRepository).findByQrCodeYEventoParaRevision(QR, EVENTO);
         verifyNoMoreInteractions(ticketRepository);
     }
 
@@ -193,7 +193,7 @@ public class    EscaneoQrServiceTest {
     void noPermiteQrDeCompraPendiente() {
         TicketEntity t = ticketConCompra();
 
-        when(ticketRepository.findByQrCodeParaRevision(QR))
+        when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO))
                 .thenReturn(Optional.of(t));
 
         when(compraRepository.findById(10L))
@@ -217,7 +217,7 @@ public class    EscaneoQrServiceTest {
         TicketEntity t = ticketConCompra();
         t.setEstadoDevolucion(estadoDevolucion);
 
-        when(ticketRepository.findByQrCodeParaRevision(QR))
+        when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO))
                 .thenReturn(Optional.of(t));
 
         when(compraRepository.findById(10L))
@@ -253,7 +253,7 @@ public class    EscaneoQrServiceTest {
     void noPermiteQrDeCompraNoConfirmada(String estado) {
         TicketEntity t = ticketConCompra();
 
-        when(ticketRepository.findByQrCodeParaRevision(QR))
+        when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO))
                 .thenReturn(Optional.of(t));
 
         when(compraRepository.findById(10L))
@@ -270,7 +270,7 @@ public class    EscaneoQrServiceTest {
     void noPermiteQrDeCompraInexistente() {
         TicketEntity t = ticketConCompra();
 
-        when(ticketRepository.findByQrCodeParaRevision(QR))
+        when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO))
                 .thenReturn(Optional.of(t));
 
         when(compraRepository.findById(10L))
@@ -287,7 +287,7 @@ public class    EscaneoQrServiceTest {
     void compraConfirmadaNoPermiteIngresoAEventoCancelado() {
         TicketEntity t = ticketConCompra();
 
-        when(ticketRepository.findByQrCodeParaRevision(QR))
+        when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO))
                 .thenReturn(Optional.of(t));
 
         when(compraRepository.findById(10L))
@@ -318,7 +318,7 @@ public class    EscaneoQrServiceTest {
         TicketEntity t = ticketConCompra();
         t.setEstadoDevolucion(estado);
 
-        when(ticketRepository.findByQrCodeParaRevision(QR))
+        when(ticketRepository.findByQrCodeYEventoParaRevision(QR, EVENTO))
                 .thenReturn(Optional.of(t));
 
         verificarRechazo(

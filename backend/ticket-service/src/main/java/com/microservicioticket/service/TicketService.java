@@ -300,13 +300,10 @@ public class TicketService {
             throw new IllegalArgumentException("Debe indicar el QR y el evento");
         }
 
-        // buscar con bloqueo para evitar dos escaneos simultaneos
-        TicketEntity ticket = ticketRepository.findByQrCodeParaRevision(qrCode)
+        // consultar solo dentro del evento autorizado y conservar el bloqueo de fila
+        TicketEntity ticket = ticketRepository.findByQrCodeYEventoParaRevision(qrCode, idEvento)
+                .filter(t -> idEvento.equals(t.getIdEvento()))
                 .orElseThrow(() -> new NoSuchElementException("Ticket no encontrado"));
-
-        if (!idEvento.equals(ticket.getIdEvento())) {
-            throw new IllegalStateException("El QR no pertenece a este evento");
-        }
         if (ticket.isUsado()) {
             throw new IllegalStateException("La entrada ya fue utilizada");
         }

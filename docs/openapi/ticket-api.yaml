@@ -803,7 +803,11 @@ paths:
       tags:
       - Acceso
       summary: Validar ingreso mediante QR
-      description: Operacion de control de acceso. Un QR valido queda marcado como utilizado
+      description: >-
+        ADMINISTRADOR puede operar en cualquier evento. PERSONAL_ACCESO solo puede
+        operar si su identidad JWT coincide con el operador configurado y el evento
+        esta asignado. Se deniega antes de consultar el QR. Un QR valido queda marcado
+        como utilizado; un QR inexistente o de otro evento produce la misma respuesta 404.
       parameters:
       - name: qrCode
         in: query
@@ -821,13 +825,15 @@ paths:
         '400':
           description: Debe indicar QR y evento
         '404':
-          description: Ticket no encontrado
+          description: Ticket no encontrado en el evento solicitado
         '409':
-          description: QR ya utilizado o no valido para el evento
+          description: Entrada utilizada, devolucion no habilitada, compra no confirmada o evento no habilitado
         '401':
           description: JWT faltante o invalido
         '403':
-          description: Usuario autenticado pero sin permisos para esta operacion
+          description: Rol, identidad del operador o asignacion al evento no autorizados
+        '503':
+          description: Servicio Evento no disponible
       security:
       - bearerAuth: []
       x-roles:
