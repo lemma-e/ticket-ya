@@ -21,8 +21,10 @@ This is an object-level authorization boundary (OWASP API1:2023).
   a QR from another event have the same HTTP 404 status and response body.
 - The transactional row lock is retained to prevent simultaneous reuse.
 - Used tickets, incompatible refund states, unconfirmed purchases and disabled
-  events retain their existing rejection rules. The historical null purchase
-  exception is unchanged and must be assessed separately.
+  events retain their existing rejection rules. At the time of S03-09, the
+  historical null purchase exception remained unchanged. Original finding
+  S03-08 now requires a confirmed purchase for admission; see
+  [historical ticket validation](historical-ticket-validation.md).
 
 ## Configuration and rollout
 

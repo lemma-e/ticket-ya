@@ -315,16 +315,17 @@ public class TicketService {
             throw new IllegalStateException("La entrada no esta habilitada por su estado de devolucion");
         }
 
-        // Los tickets historicos no tienen una compra asociada
-        if (ticket.getIdCompra() != null) {
-            CompraEntity compra = compraRepository.findById(ticket.getIdCompra())
-                    .orElseThrow(() -> new IllegalStateException(
-                            "La compra asociada al ticket no existe"));
+        // exigir una compra confirmada para habilitar el ingreso
+        if (ticket.getIdCompra() == null) {
+            throw new IllegalStateException("La entrada no tiene una compra asociada");
+        }
+        CompraEntity compra = compraRepository.findById(ticket.getIdCompra())
+                .orElseThrow(() -> new IllegalStateException(
+                        "La compra asociada al ticket no existe"));
 
-            if (!"CONFIRMADA".equals(compra.getEstado())) {
-                throw new IllegalStateException(
-                        "La compra asociada al ticket no esta confirmada");
-            }
+        if (!"CONFIRMADA".equals(compra.getEstado())) {
+            throw new IllegalStateException(
+                    "La compra asociada al ticket no esta confirmada");
         }
 
         // consultar que el evento siga habilitado
