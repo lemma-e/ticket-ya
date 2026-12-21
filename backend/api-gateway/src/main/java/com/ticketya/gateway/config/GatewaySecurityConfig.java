@@ -21,6 +21,7 @@ public class GatewaySecurityConfig {
                                 "/clientes/interno", "/clientes/interno/**",
                                 "/evento/interno", "/evento/interno/**",
                                 "/lugares/interno", "/lugares/interno/**",
+                                "/lugares/asiento/confirmar", "/lugares/asiento/confirmar/**",
                                 "/ticket/interno", "/ticket/interno/**"
                         ).denyAll()
                         .pathMatchers("/actuator/health", "/actuator/info").permitAll()

@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -21,6 +22,15 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(
         classes = GatewayServiceApplication.class,
@@ -30,6 +40,9 @@ import java.util.Date;
 class GatewayRoutingTest {
 
     static final JwtTestKeys.KeyMaterial KEYS = JwtTestKeys.current();
+
+    // Cada prueba S03-12 identifica su solicitud en el stub sin depender del orden de ejecucion.
+    private static final Set<String> SOLICITUDES_S03_12 = ConcurrentHashMap.newKeySet();
 
     private static final HttpServer CLIENTE = iniciar("cliente");
     private static final HttpServer EVENTO = iniciar("evento");
@@ -142,6 +155,83 @@ class GatewayRoutingTest {
                 .expectStatus().isForbidden();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"CLIENTE", "ORGANIZADOR", "ADMINISTRADOR"})
+    void s03_12BloqueaConfirmacionInternaParaCualquierRol(String rol) throws Exception {
+        verificarConfirmacionBloqueada(token(rol), false, 403);
+    }
+
+    @Test
+    void s03_12BloqueaConfirmacionConJwtYClaveInternaFalsificada() throws Exception {
+        verificarConfirmacionBloqueada(token("ADMINISTRADOR"), true, 403);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void s03_12BloqueaConfirmacionSinJwt(boolean cabeceraInterna) {
+        verificarConfirmacionBloqueada(null, cabeceraInterna, 401);
+    }
+
+    private void verificarConfirmacionBloqueada(
+            String jwt, boolean cabeceraInterna, int esperado) {
+        String trace = "s03-12-" + UUID.randomUUID();
+        var solicitud = webClient.post()
+                .uri("/lugares/asiento/confirmar")
+                .header("X-Trace-Id", trace)
+                .contentType(MediaType.APPLICATION_JSON);
+        if (jwt != null) {
+            solicitud.headers(h -> h.setBearerAuth(jwt));
+        }
+        if (cabeceraInterna) {
+            solicitud.header("X-TicketYa-Internal", "fixture-interna-s03-12");
+        }
+
+        var resultado = solicitud
+                .bodyValue(Map.of("idAsiento", 1L, "idCliente", "cliente-prueba", "idTicket", 2L))
+                .exchange()
+                .expectBody()
+                .returnResult();
+
+        assertAll("S03-12: la confirmacion se deniega en Gateway",
+                () -> assertEquals(esperado, resultado.getStatus().value(), "Estado HTTP"),
+                () -> assertFalse(SOLICITUDES_S03_12.contains(trace),
+                        "La solicitud de confirmacion llego al servicio de destino"));
+    }
+
+    @Test
+    void s03_12ConservaEnrutamientoDeReservaLegitima() throws Exception {
+        String trace = "s03-12-" + UUID.randomUUID();
+        String jwt = token("CLIENTE");
+
+        webClient.post()
+                .uri("/lugares/reservar")
+                .header("X-Trace-Id", trace)
+                .headers(h -> h.setBearerAuth(jwt))
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(Map.of("idAsiento", 1L, "idCliente", "cliente-prueba"))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .isEqualTo("lugar|POST|/lugares/reservar");
+
+        assertTrue(SOLICITUDES_S03_12.contains(trace), "La reserva debe llegar a Lugar");
+    }
+
+    @Test
+    void s03_12ConservaEnrutamientoDeConsultaPublica() {
+        String trace = "s03-12-" + UUID.randomUUID();
+
+        webClient.get()
+                .uri("/lugares/buscarPorCiudad?ciudad=Tandil")
+                .header("X-Trace-Id", trace)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .isEqualTo("lugar|GET|/lugares/buscarPorCiudad?ciudad=Tandil");
+
+        assertTrue(SOLICITUDES_S03_12.contains(trace), "La consulta debe llegar a Lugar");
+    }
+
     @Test
     void eliminaCabecerasFalsificadasYPropagaTraceId() {
         webClient.get()
@@ -234,6 +324,11 @@ class GatewayRoutingTest {
                 try {
                     var entrada = intercambio.getRequestHeaders();
                     var salida = intercambio.getResponseHeaders();
+
+                    String trace = entrada.getFirst("X-Trace-Id");
+                    if (trace != null && trace.startsWith("s03-12-")) {
+                        SOLICITUDES_S03_12.add(trace);
+                    }
 
                     salida.set("X-Test-Internal",
                             valor(entrada.getFirst("X-TicketYa-Internal")));
